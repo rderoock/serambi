@@ -5,6 +5,8 @@ A phone web app for learning a spoken language by watching everyday conversation
 *Serambi* is the veranda of a Malay house, where visitors are received and conversation happens. You learn on the serambi the way newcomers always have: you listen first, then you take part.
 
 > **Planned: Enseña Común.** Serambi is the prototype for a learning tool in [Común](https://github.com/rderoock/comun), working directly with [Aprende](https://github.com/rderoock/aprende). In that version the scenes come from the community, not from a model. Speakers write and record them, and those recordings are also documentation for Aprende. Each community writes its own variety layer over a shared language base, and the app runs offline on community-held models. Singapore Malay is the pilot for the variety-layer design.
+>
+> The core idea: youth set up sessions in which the model talks with elders in their language and the elders correct it. The elders teach the model, the youth learn by running the sessions, and every correction becomes community-owned training data and documentation. See [docs/ENSENA.md](docs/ENSENA.md) for the design and the technical work it needs.
 
 ## How it works
 
