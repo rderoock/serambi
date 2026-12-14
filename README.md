@@ -23,14 +23,14 @@ No flashcards, no drills, no streaks.
 
 The app is built so that both the language and the model can be swapped, with community-held, offline use as the long-term target.
 
-- **Language packs** (`lang/<id>/`). Everything language-specific lives here: the variety style guide, the situation ladder, origin layers, TTS locales, notes on roots, and a hand-written sample scene. The engine has no Malay in it. A pack with no TTS voice sets `voice.locales: []` and the app hides audio.
+- **Base language + dialect layer** (`lang/<base>/` and `lang/<base>/<variety>/`, joined by `lang/compose.js`). The base holds what is true of the language across communities: morphology, origin layers, root conventions, a default voice. The variety layer holds how one community actually speaks: style guide, situations and places, a sample scene, and what it contrasts with. Every analysed word gets an optional "In Singapore" note when its form or use is particular to the variety, and the model is told not to invent differences. Singapore Malay over a Malay base is the pilot for this pattern. For languages with many local varieties, each community would write its own layer over a shared base. The engine has no Malay in it. A pack with no TTS voice sets `voice.locales: []` and the app hides audio.
 - **Providers** (`engine/providers.js`). The engine needs one function: `complete({ system, messages, maxTokens }) -> text`. There are two providers: the Claude API, and any OpenAI-compatible server (llama.cpp, Ollama, LM Studio, vLLM). The second is the path to running against a local or community-trained model with no outside service.
 - **Prompts** (`engine/prompts.js`). Language-neutral scene and role-play prompts that ask for plain JSON, with no provider-specific features.
 - **Data.** Everything is stored on the device, namespaced by language pack. Export and Import in Settings move scenes and the Root Atlas between devices as one JSON file.
 
 ### Adding a language
 
-Copy `lang/ms-sg/`, rewrite the style guide, ladder, origin layers and sample scene, and point the import at the top of `app.js` to the new pack. For languages that commercial models handle poorly, the scene prompt and word schema are the contract a community model would need to meet.
+For a new variety of Malay, copy `lang/ms/sg/` and rewrite the style guide, contrast, ladder and sample. For a new language, add a base (`lang/<id>/base.js`) and at least one variety. Point the imports at the top of `app.js` to them. For languages that commercial models handle poorly, the scene prompt and word schema are the contract a community model would need to meet.
 
 ## Known limits
 

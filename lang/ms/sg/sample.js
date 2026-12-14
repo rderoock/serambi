@@ -1,4 +1,4 @@
-// Built-in sample scene for the Singapore Malay pack, so the app works before a model is configured.
+// Built-in sample scene for the Singapore variety layer, so the app works before a model is configured.
 // Hand-written; origins marked Unknown where not certain.
 
 const A = (layer, detail, confidence) => ({ layer, detail, confidence });
@@ -32,7 +32,7 @@ export const SAMPLE_SCENE = {
     "dik": { root: "adik", affixes: [], formation: "Clipped address form of adik.", gloss: "younger sibling; used for any younger person", origin: A("Austronesian", "native kinship term", "high"), social: "Addresses a stranger as a younger family member; warm, and marks the speaker as older." },
     "waalaikumsalam": { root: "waalaikumsalam", affixes: [], formation: "Fixed reply borrowed whole.", gloss: "and upon you be peace", origin: A("Arabic", "wa-ʿalaykum as-salām", "high"), social: "The expected reply; skipping it would be noticeably rude." },
     "pakcik": { root: "pakcik", affixes: [], formation: "Compound of (ba)pak 'father' + (ke)cik 'small': 'little father'.", gloss: "uncle; polite address for an older man", origin: A("Austronesian", "bapak + kecik/kecil", "high"), social: "Default respectful address for an older man you don't know." },
-    "mee": { root: "mee", affixes: [], formation: "", gloss: "noodles", origin: A("Hokkien", "mī 'noodles'", "high"), social: "Singapore spelling; standard Malay writes mi." },
+    "mee": { root: "mee", affixes: [], formation: "", gloss: "noodles", origin: A("Hokkien", "mī 'noodles'", "high"), social: "", variety: "Singapore spelling; standard Malay writes mi." },
     "rebus": { root: "rebus", affixes: [], formation: "", gloss: "boiled", origin: A("Austronesian", "native Malay", "medium"), social: "" },
     "satu": { root: "satu", affixes: [], formation: "", gloss: "one", origin: A("Austronesian", "native numeral", "high"), social: "" },
     "jangan": { root: "jangan", affixes: [], formation: "", gloss: "don't", origin: A("Austronesian", "native Malay", "medium"), social: "" },
@@ -47,14 +47,14 @@ export const SAMPLE_SCENE = {
     "kurang": { root: "kurang", affixes: [], formation: "", gloss: "less", origin: A("Austronesian", "native Malay", "medium"), social: "Kurang manis is the standard way to order drinks with less sugar." },
     "manis": { root: "manis", affixes: [], formation: "", gloss: "sweet", origin: A("Austronesian", "native Malay", "medium"), social: "" },
     "sini": { root: "sini", affixes: [], formation: "", gloss: "here", origin: A("Austronesian", "native deictic; pairs with situ 'there' and sana 'over there'", "high"), social: "" },
-    "ke": { root: "ke", affixes: [], formation: "Spoken question particle, related to formal -kah.", gloss: "or (in a question)", origin: A("Austronesian", "native particle", "medium"), social: "Colloquial; formal Malay would use atau or -kah." },
+    "ke": { root: "ke", affixes: [], formation: "Spoken question particle, related to formal -kah.", gloss: "or (in a question)", origin: A("Austronesian", "native particle", "medium"), social: "Colloquial; formal Malay would use atau or -kah.", variety: "Shared with Malaysian colloquial speech; Indonesian would use atau or -kah instead." },
     "bungkus": { root: "bungkus", affixes: [], formation: "", gloss: "wrap; takeaway", origin: A("Austronesian", "native Malay", "medium"), social: "Literally 'wrap'; the everyday word for takeaway." },
     "berapa": { root: "berapa", affixes: [], formation: "Treated as one word today.", gloss: "how much, how many", origin: A("Austronesian", "native Malay", "medium"), social: "" },
     "semua": { root: "semua", affixes: [], formation: "", gloss: "all, altogether", origin: A("Sanskrit", "often traced to samūha 'collection'", "low"), social: "" },
     "enam": { root: "enam", affixes: [], formation: "", gloss: "six", origin: A("Austronesian", "Proto-Austronesian *enem 'six'", "high"), social: "" },
-    "dolar": { root: "dolar", affixes: [], formation: "", gloss: "dollar", origin: A("English", "dollar", "high"), social: "Singapore dollars; in Malaysia this would be ringgit." },
+    "dolar": { root: "dolar", affixes: [], formation: "", gloss: "dollar", origin: A("English", "dollar", "high"), social: "", variety: "Singapore currency word; Malaysian speakers would say ringgit." },
     "setengah": { root: "tengah", affixes: ["se-"], formation: "se- 'one' + tengah 'middle': 'one half'.", gloss: "half", origin: A("Austronesian", "native Malay", "high"), social: "" },
-    "okay": { root: "okay", affixes: [], formation: "", gloss: "okay", origin: A("English", "okay", "high"), social: "Ordinary code-switch in Singapore Malay speech." },
+    "okay": { root: "okay", affixes: [], formation: "", gloss: "okay", origin: A("English", "okay", "high"), social: "Ordinary code-switch in everyday speech.", variety: "English switches like this are especially frequent in Singapore Malay." },
     "terima": { root: "terima", affixes: [], formation: "", gloss: "receive", origin: A("Unknown", "", "low"), social: "" },
     "kasih": { root: "kasih", affixes: [], formation: "Terima kasih is literally 'receive affection'.", gloss: "affection, love", origin: A("Unknown", "", "low"), social: "" },
     "sama-sama": { root: "sama", affixes: ["REDUP"], formation: "Reduplication of sama 'same': 'same to you, likewise'.", gloss: "you're welcome", origin: A("Sanskrit", "sama 'same, equal'", "medium"), social: "" },

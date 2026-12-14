@@ -8,6 +8,7 @@ Keys are lowercased surface forms exactly as they appear in the text, punctuatio
 - gloss: short English meaning in this context.
 - origin: { "layer": one of ${pack.originLayers.join(" | ")}, "detail": source word and a few words of history, "confidence": high | medium | low }. If unsure, say Unknown or low. Never invent a source form.
 - social: one short line on what choosing this word signals (register, relationship, tone), or "".
+- variety: one short line ONLY if this form, meaning, or usage is particular to ${pack.name} or differs from ${pack.contrastWith || "other varieties"}; otherwise "". Do not invent differences.
 Keep every field terse.`;
 
 export function sceneSystem(pack) {
@@ -37,7 +38,7 @@ Return ONLY a JSON object, no markdown fences, no commentary:
   "tier": "the tier given",
   "speakers": [{ "id": "A", "name": "name or kinship label", "role": "who they are", "gender": "male | female" }],
   "turns": [{ "speaker": "A", "text": "line", "translation": "natural English" }],
-  "words": { "surface": { "root": "", "affixes": [], "formation": "", "gloss": "", "origin": { "layer": "", "detail": "", "confidence": "" }, "social": "" } },
+  "words": { "surface": { "root": "", "affixes": [], "formation": "", "gloss": "", "origin": { "layer": "", "detail": "", "confidence": "" }, "social": "", "variety": "" } },
   "curiosity": { "title": "", "body": "" },
   "target_roots": ["roots you featured"]
 }`;

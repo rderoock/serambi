@@ -127,3 +127,5 @@ body.joining main { padding-bottom: 190px; }
 .used { font-size: .72rem; color: var(--accent); }
 select { display: block; width: 100%; margin-top: 4px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
 label.check { display: flex; gap: 8px; align-items: center; }
+.variety { border-left: 3px solid var(--accent-2); padding-left: 10px; }
+.var { color: var(--accent-2); }

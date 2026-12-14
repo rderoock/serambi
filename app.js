@@ -1,7 +1,10 @@
-import PACK from "./lang/ms-sg/index.js";
+import { compose } from "./lang/compose.js";
+import BASE from "./lang/ms/base.js";
+import SG from "./lang/ms/sg/index.js";
 import { PROVIDERS, complete, extractJSON } from "./engine/providers.js";
 import { sceneSystem, sceneUser, joinSystem } from "./engine/prompts.js";
 
+const PACK = compose(BASE, SG);
 const SAMPLE = PACK.sample;
 
 // ---------- storage ----------
@@ -185,7 +188,7 @@ function recordWord(ctx, surface, info) {
   const root = norm(info.root || surface);
   const e = state.atlas[root] ||= { root, forms: {}, contexts: [], firstSeen: today() };
   if (!e.origin || (e.origin.layer === "Unknown" && info.origin?.layer && info.origin.layer !== "Unknown")) e.origin = info.origin;
-  e.forms[norm(surface)] = { gloss: info.gloss, affixes: info.affixes || [], formation: info.formation || "" };
+  e.forms[norm(surface)] = { gloss: info.gloss, affixes: info.affixes || [], formation: info.formation || "", variety: info.variety || "" };
   if (ctx.text && !e.contexts.some((c) => c.text === ctx.text)) {
     e.contexts.unshift({ text: ctx.text, translation: ctx.translation, scene: ctx.scene, date: today() });
     e.contexts = e.contexts.slice(0, 6);
@@ -304,7 +307,7 @@ function renderAtlas() {
     .sort((a, b) => (b.lastSeen || "").localeCompare(a.lastSeen || ""));
   const list = shown.map((e) => {
     const forms = Object.entries(e.forms).map(([f, v]) =>
-      `<li><b>${esc(f)}</b> ${v.affixes?.length ? v.affixes.map((a) => `<span class="aff">${esc(a)}</span>`).join(" ") : ""} ${esc(v.gloss)}${v.formation ? `<div class="sub">${esc(v.formation)}</div>` : ""}</li>`).join("");
+      `<li><b>${esc(f)}</b> ${v.affixes?.length ? v.affixes.map((a) => `<span class="aff">${esc(a)}</span>`).join(" ") : ""} ${esc(v.gloss)}${v.formation ? `<div class="sub">${esc(v.formation)}</div>` : ""}${v.variety ? `<div class="sub var">${esc(PACK.shortName)}: ${esc(v.variety)}</div>` : ""}</li>`).join("");
     const ctx = e.contexts.map((c) => `<li>${playBtn(`data-speak="${esc(c.text)}"`)} ${esc(c.text)}<div class="sub">${esc(c.translation)} · ${esc(c.scene)}</div></li>`).join("");
     const o = e.origin || {};
     const layer = esc(o.layer || "Unknown");
@@ -328,7 +331,7 @@ function renderSettings() {
   const st = state.settings, p = PROVIDERS[st.provider];
   const opts = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === st.provider ? "selected" : ""}>${esc(v.label)}</option>`).join("");
   return `<h1>Settings</h1>
-    <p class="sub">Language: ${esc(PACK.name)}</p>
+    <p class="sub">Language: ${esc(PACK.name)} (Malay base with a ${esc(PACK.shortName)} layer)</p>
     <label>Model provider <select id="provider">${opts}</select></label>
     <label>Server URL <input id="baseUrl" value="${esc(st.baseUrl)}"></label>
     <label>API key ${p.needsKey ? "" : "(optional)"}
@@ -348,7 +351,7 @@ function renderSettings() {
       <button class="danger" data-action="reset">Clear all</button>
     </div>
     <input type="file" id="importFile" accept="application/json" hidden>
-    <p class="sub">Serambi v1</p>`;
+    <p class="sub">Serambi v1.1</p>`;
 }
 
 // ---------- word sheet ----------
@@ -388,6 +391,7 @@ function openSheet(info, surface, ctx) {
         <p><span class="layer l-${layer.toLowerCase()}">${layer}</span> ${esc(o.detail || "")} ${o.confidence ? `<span class="conf">${esc(o.confidence)} confidence</span>` : ""}</p>
       </section>
       ${info.social ? `<section><h4>What it signals</h4><p>${esc(info.social)}</p></section>` : ""}
+      ${info.variety ? `<section class="variety"><h4>In ${esc(PACK.shortName)}</h4><p>${esc(info.variety)}</p></section>` : ""}
       <p class="sub">In your Root Atlas under <b>${esc(info.root || surface)}</b>.</p>
     </div>`;
   }
