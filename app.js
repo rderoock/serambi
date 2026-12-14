@@ -1,0 +1,498 @@
+import PACK from "./lang/ms-sg/index.js";
+import { PROVIDERS, complete, extractJSON } from "./engine/providers.js";
+import { sceneSystem, sceneUser, joinSystem } from "./engine/prompts.js";
+
+const SAMPLE = PACK.sample;
+
+// ---------- storage ----------
+const NS = `serambi.${PACK.id}`;
+const KEY = { settings: "serambi.settings", scenes: `${NS}.scenes`, atlas: `${NS}.atlas` };
+const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn("save failed", e); toast("Storage is full. Export and clear old scenes."); } };
+
+// v0 stored data under un-namespaced keys; carry it over once.
+for (const k of ["scenes", "atlas"]) {
+  const old = localStorage.getItem(`serambi.${k}`);
+  if (old && !localStorage.getItem(KEY[k])) { localStorage.setItem(KEY[k], old); localStorage.removeItem(`serambi.${k}`); }
+}
+
+const DEFAULT_SETTINGS = { provider: "anthropic", ...PROVIDERS.anthropic.defaults, apiKey: "", rate: 0.9, autoplay: true };
+const state = {
+  settings: { ...DEFAULT_SETTINGS, ...load(KEY.settings, {}) },
+  scenes: load(KEY.scenes, []),   // newest first
+  atlas: load(KEY.atlas, {}),     // root -> entry
+  view: "scene",
+  current: null,
+  join: null,                     // active role-play
+  showAllEnglish: false,
+  busy: false,
+};
+const configured = () => !PROVIDERS[state.settings.provider]?.needsKey || !!state.settings.apiKey;
+
+const today = () => new Date().toLocaleDateString("en-CA");
+const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = (w) => w.toLowerCase().replace(/’/g, "'");
+
+// ---------- speech ----------
+let voice = null;
+const canSpeak = () => "speechSynthesis" in window && PACK.voice.locales.length > 0;
+function pickVoice() {
+  const voices = speechSynthesis.getVoices();
+  for (const loc of PACK.voice.locales) {
+    voice = voices.find((v) => v.lang.replace("_", "-").toLowerCase().startsWith(loc.toLowerCase()));
+    if (voice) return;
+  }
+  voice = null;
+}
+if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+
+function utter(text, gender) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = voice?.lang || PACK.voice.locales[0];
+  if (voice) u.voice = voice;
+  u.rate = Number(state.settings.rate) || 0.9;
+  u.pitch = gender === "female" ? 1.2 : 0.9;
+  return u;
+}
+function speak(text, gender) {
+  if (!canSpeak()) return;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(utter(text, gender));
+}
+function speakSeq(lines, onLine) {
+  if (!canSpeak()) return;
+  speechSynthesis.cancel();
+  lines.forEach((l, i) => {
+    const u = utter(l.text, l.gender);
+    u.onstart = () => onLine?.(i);
+    u.onend = () => { if (i === lines.length - 1) onLine?.(-1); };
+    speechSynthesis.speak(u);
+  });
+}
+function highlightTurn(i) { document.querySelectorAll(".turn[data-i]").forEach((el) => el.classList.toggle("speaking", Number(el.dataset.i) === i)); }
+
+// ---------- tokenising ----------
+function tokenize(text) {
+  const parts = [];
+  const re = /[\p{L}\p{M}'’]+(?:-[\p{L}\p{M}'’]+)*/gu;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) parts.push({ t: text.slice(last, m.index) });
+    parts.push({ w: m[0] });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) parts.push({ t: text.slice(last) });
+  return parts;
+}
+function wordButtons(text, words, ref) {
+  return tokenize(text).map((p) => p.w
+    ? `<button class="w ${words[norm(p.w)] ? "" : "na"}" data-ref="${ref}" data-w="${esc(p.w)}">${esc(p.w)}</button>`
+    : esc(p.t)).join("");
+}
+const normWords = (obj) => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => [norm(k), v]));
+
+// ---------- scene generation ----------
+function pickSituation() {
+  const n = state.scenes.length;
+  const pool = n < 6 ? PACK.ladder.slice(0, 1) : n < 16 ? PACK.ladder.slice(0, 2) : PACK.ladder;
+  const tier = pool[Math.floor(Math.random() * pool.length)];
+  return { tier: tier.tier, situation: tier.situations[Math.floor(Math.random() * tier.situations.length)] };
+}
+// Roots you've tapped but rarely used yourself come back first; then the ones you haven't seen in longest.
+function rootsToReuse() {
+  return Object.values(state.atlas)
+    .sort((a, b) => (a.uses || 0) - (b.uses || 0) || (a.lastSeen || "").localeCompare(b.lastSeen || ""))
+    .slice(0, 12).map((e) => e.root);
+}
+
+async function generateScene() {
+  if (!configured()) { toast("Set up a model in Settings first."); return go("settings"); }
+  if (state.busy) return;
+  const recentTitles = state.scenes.slice(0, 8).map((s) => s.title);
+  const { tier, situation } = pickSituation();
+  state.busy = true; setLoading(`Writing a scene: ${situation}…`);
+  try {
+    const text = await complete(state.settings, {
+      system: sceneSystem(PACK), maxTokens: 12000,
+      messages: [{ role: "user", content: sceneUser({ tier, situation, reuseRoots: rootsToReuse(), recentTitles }) }],
+    });
+    const scene = extractJSON(text);
+    if (!Array.isArray(scene.turns) || !scene.turns.length) throw new Error("Scene has no turns.");
+    scene.speakers ||= []; scene.words = normWords(scene.words);
+    Object.assign(scene, { id: `s-${Date.now()}`, date: today(), situation, lang: PACK.id, joins: [] });
+    state.scenes.unshift(scene);
+    state.scenes = state.scenes.slice(0, 40);
+    save(KEY.scenes, state.scenes);
+    state.current = scene; state.view = "scene";
+  } catch (e) {
+    console.error(e); toast(`Couldn't make a scene. ${e.message}`, 8000);
+  } finally { state.busy = false; setLoading(null); render(); }
+}
+
+// ---------- joining a scene ----------
+async function startJoin(scene, roleId) {
+  if (!configured()) { toast("Joining needs a model. Set one up in Settings."); return go("settings"); }
+  state.join = { sceneId: scene.id, roleId, system: joinSystem(PACK, scene, roleId), messages: [], turns: [], words: {}, hints: [], done: false, debrief: "", started: new Date().toISOString() };
+  state.view = "join"; render();
+  await joinStep("START");
+}
+
+async function joinStep(userText) {
+  const j = state.join, scene = sceneById(j.sceneId);
+  if (state.busy) return;
+  j.messages.push({ role: "user", content: userText });
+  if (userText !== "START") j.turns.push({ me: true, text: userText });
+  state.busy = true; render();
+  try {
+    const text = await complete(state.settings, { system: j.system, messages: j.messages, maxTokens: 3000 });
+    const r = extractJSON(text);
+    j.messages.push({ role: "assistant", content: JSON.stringify(r) });
+    Object.assign(j.words, normWords(r.words));
+    const mine = j.turns[j.turns.length - 1];
+    if (mine?.me && r.recast?.text) mine.recast = r.recast;
+    const genderOf = Object.fromEntries(scene.speakers.map((s) => [s.id, s.gender]));
+    const newLines = (r.lines || []).map((l) => ({ ...l, gender: genderOf[l.speaker] }));
+    j.turns.push(...newLines);
+    j.hints = r.hints || []; j.showHints = false;
+    (r.used_roots || []).forEach(markUsed);
+    if (r.done) { j.done = true; j.debrief = r.debrief || ""; saveJoin(scene, j); }
+    if (state.settings.autoplay) speakSeq(newLines);
+  } catch (e) {
+    console.error(e);
+    j.messages.pop(); if (userText !== "START") { j.turns.pop(); $("#say") && ($("#say").value = userText); }
+    toast(`Couldn't reach the model. ${e.message}`, 8000);
+  } finally { state.busy = false; render(); const box = $("#say"); if (box && !j.done) box.focus({ preventScroll: true }); scrollJoin(); }
+}
+
+function saveJoin(scene, j) {
+  if (scene === SAMPLE) return;
+  scene.joins ||= [];
+  scene.joins.unshift({ roleId: j.roleId, date: today(), turns: j.turns, debrief: j.debrief, words: j.words });
+  scene.joins = scene.joins.slice(0, 5);
+  save(KEY.scenes, state.scenes);
+}
+
+function markUsed(root) {
+  const r = norm(root);
+  const e = state.atlas[r] ||= { root: r, forms: {}, contexts: [], firstSeen: today() };
+  e.uses = (e.uses || 0) + 1; e.lastUsed = new Date().toISOString();
+  save(KEY.atlas, state.atlas);
+}
+
+// ---------- atlas ----------
+function recordWord(ctx, surface, info) {
+  const root = norm(info.root || surface);
+  const e = state.atlas[root] ||= { root, forms: {}, contexts: [], firstSeen: today() };
+  if (!e.origin || (e.origin.layer === "Unknown" && info.origin?.layer && info.origin.layer !== "Unknown")) e.origin = info.origin;
+  e.forms[norm(surface)] = { gloss: info.gloss, affixes: info.affixes || [], formation: info.formation || "" };
+  if (ctx.text && !e.contexts.some((c) => c.text === ctx.text)) {
+    e.contexts.unshift({ text: ctx.text, translation: ctx.translation, scene: ctx.scene, date: today() });
+    e.contexts = e.contexts.slice(0, 6);
+  }
+  e.lastSeen = new Date().toISOString();
+  e.taps = (e.taps || 0) + 1;
+  save(KEY.atlas, state.atlas);
+}
+
+// ---------- rendering ----------
+const sceneById = (id) => (id === SAMPLE.id ? SAMPLE : state.scenes.find((s) => s.id === id));
+const sceneToShow = () => state.current || state.scenes[0] || SAMPLE;
+function go(view) { state.view = view; render(); window.scrollTo(0, 0); }
+
+function render() {
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === state.view || (state.view === "join" && b.dataset.view === "scene")));
+  document.body.classList.toggle("joining", state.view === "join");
+  const views = { scene: renderScene, join: renderJoin, atlas: renderAtlas, history: renderHistory, settings: renderSettings };
+  $("#main").innerHTML = (views[state.view] || renderScene)();
+}
+
+const playBtn = (attrs, label = "Play") => canSpeak() ? `<button class="icon" ${attrs} aria-label="${label}">▶︎</button>` : "";
+
+function renderScene() {
+  const s = sceneToShow();
+  const isSample = s === SAMPLE;
+  const byId = Object.fromEntries(s.speakers.map((p) => [p.id, p]));
+  const needsToday = configured() && !state.scenes.some((x) => x.date === today());
+  const banner = !configured()
+    ? `<div class="banner">This is a built-in sample. Set up a model in <a href="#" data-go="settings">Settings</a> and the app will write a new scene each day.</div>`
+    : needsToday ? `<div class="banner">No scene yet today. <button class="link" data-action="new">Write today's scene</button></div>` : "";
+
+  const turns = s.turns.map((t, i) => `<div class="turn ${t.speaker === s.speakers[0]?.id ? "left" : "right"}" data-i="${i}">
+      <div class="who">${esc(byId[t.speaker]?.name || t.speaker)} ${playBtn(`data-say="${i}"`)}</div>
+      <div class="line">${wordButtons(t.text, s.words, `s:${i}`)}</div>
+      <div class="en ${state.showAllEnglish ? "shown" : ""}">${esc(t.translation)}</div>
+    </div>`).join("");
+
+  const cast = s.speakers.map((p) => `<span><b>${esc(p.name)}</b> ${esc(p.role || "")}</span>`).join(" · ");
+  const cur = s.curiosity?.body ? `<details class="curiosity"><summary>${esc(s.curiosity.title || "Curiosity")}</summary><p>${esc(s.curiosity.body)}</p></details>` : "";
+  const roles = s.speakers.map((p) => `<button data-join="${esc(p.id)}">as ${esc(p.name)}</button>`).join("");
+  const pastJoins = (s.joins || []).length ? `<p class="sub center">You've joined this scene ${s.joins.length} time${s.joins.length > 1 ? "s" : ""}.</p>` : "";
+
+  return `${banner}
+    <header class="scene-head">
+      <div class="tier">${esc(s.tier || "")}${isSample ? " · sample" : ""}</div>
+      <h1>${esc(s.title)}</h1>
+      <p class="setting">${esc(s.setting || "")}</p>
+      <p class="cast">${cast}</p>
+      <div class="controls">
+        ${canSpeak() ? `<button data-action="playall">▶︎ Play scene</button>` : ""}
+        <button data-action="english">${state.showAllEnglish ? "Hide" : "Show"} English</button>
+      </div>
+    </header>
+    <div class="turns">${turns}</div>
+    <p class="hint">Tap a word to take it apart. Tap a line's empty space for its English.</p>
+    ${cur}
+    <section class="joinbox">
+      <h4>Join the scene</h4>
+      <p class="sub">Play one of the parts in a new version of this situation.</p>
+      <div class="controls">${roles}</div>
+      ${pastJoins}
+    </section>
+    <div class="controls bottom">
+      <button data-action="new" ${configured() ? "" : "disabled"}>New scene</button>
+    </div>`;
+}
+
+function renderJoin() {
+  const j = state.join;
+  if (!j) return renderScene();
+  const s = sceneById(j.sceneId);
+  const byId = Object.fromEntries(s.speakers.map((p) => [p.id, p]));
+  const words = { ...s.words, ...j.words };
+  const me = byId[j.roleId];
+  const turns = j.turns.map((t, i) => t.me
+    ? `<div class="turn right me"><div class="who">You (${esc(me.name)})</div><div class="line">${esc(t.text)}</div>
+        ${t.recast ? `<div class="recast"><span class="sub">Natural:</span> ${wordButtons(t.recast.text, words, `r:${i}`)} ${playBtn(`data-speak="${esc(t.recast.text)}"`)}<div class="sub">${esc(t.recast.translation || "")}</div></div>` : ""}
+      </div>`
+    : `<div class="turn left" data-i="${i}"><div class="who">${esc(byId[t.speaker]?.name || t.speaker)} ${playBtn(`data-speak="${esc(t.text)}" data-gender="${esc(t.gender || "")}"`)}</div>
+        <div class="line">${wordButtons(t.text, words, `j:${i}`)}</div><div class="en ${state.showAllEnglish ? "shown" : ""}">${esc(t.translation)}</div></div>`
+  ).join("");
+  const typing = state.busy ? `<div class="turn left typing"><span></span><span></span><span></span></div>` : "";
+  const end = j.done
+    ? `<section class="debrief"><h4>How it went</h4><p>${esc(j.debrief)}</p>
+        <div class="controls"><button data-action="rejoin">Again</button><button data-action="leave">Back to scene</button></div></section>`
+    : "";
+  const hints = j.showHints && j.hints.length
+    ? `<div class="hints">${j.hints.map((h, i) => `<button type="button" class="hintchip" data-hint="${i}">${esc(h.text)}<span>${esc(h.translation)}</span></button>`).join("")}</div>` : "";
+  const bar = j.done ? "" : `<form class="saybar" id="sayform">${hints}
+      <div class="row">
+        <button type="button" class="icon" data-action="hints" ${j.hints.length ? "" : "disabled"} aria-label="Ideas">?</button>
+        <input id="say" autocomplete="off" autocapitalize="sentences" placeholder="Reply as ${esc(me.name)}…" ${state.busy ? "disabled" : ""}>
+        <button type="submit" ${state.busy ? "disabled" : ""}>Send</button>
+      </div></form>`;
+  return `<header class="scene-head">
+      <div class="tier">joining · ${esc(s.title)}</div>
+      <h1>You are ${esc(me.name)}</h1>
+      <p class="setting">${esc(me.role || "")}</p>
+      <div class="controls"><button data-action="english">${state.showAllEnglish ? "Hide" : "Show"} English</button><button data-action="leave">Leave</button></div>
+    </header>
+    <div class="turns" id="jointurns">${turns}${typing}</div>
+    ${end}${bar}`;
+}
+function scrollJoin() { if (state.view === "join") window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }); }
+
+function renderAtlas() {
+  const entries = Object.values(state.atlas).filter((e) => Object.keys(e.forms || {}).length);
+  if (!entries.length) return `<h1>Root Atlas</h1><p class="empty">Empty so far. Every word you tap goes in here under its root, with the sentence you met it in.</p>`;
+  const counts = {};
+  entries.forEach((e) => { const l = e.origin?.layer || "Unknown"; counts[l] = (counts[l] || 0) + 1; });
+  const filter = state.atlasFilter || "All";
+  const chips = ["All", ...PACK.originLayers.filter((l) => counts[l]), ...Object.keys(counts).filter((l) => !PACK.originLayers.includes(l))]
+    .map((l) => `<button class="chip ${filter === l ? "on" : ""}" data-filter="${esc(l)}">${esc(l)} ${l === "All" ? entries.length : counts[l]}</button>`).join("");
+  const shown = entries.filter((e) => filter === "All" || (e.origin?.layer || "Unknown") === filter)
+    .sort((a, b) => (b.lastSeen || "").localeCompare(a.lastSeen || ""));
+  const list = shown.map((e) => {
+    const forms = Object.entries(e.forms).map(([f, v]) =>
+      `<li><b>${esc(f)}</b> ${v.affixes?.length ? v.affixes.map((a) => `<span class="aff">${esc(a)}</span>`).join(" ") : ""} ${esc(v.gloss)}${v.formation ? `<div class="sub">${esc(v.formation)}</div>` : ""}</li>`).join("");
+    const ctx = e.contexts.map((c) => `<li>${playBtn(`data-speak="${esc(c.text)}"`)} ${esc(c.text)}<div class="sub">${esc(c.translation)} · ${esc(c.scene)}</div></li>`).join("");
+    const o = e.origin || {};
+    const layer = esc(o.layer || "Unknown");
+    return `<details class="root">
+      <summary><span class="r">${esc(e.root)}</span><span class="meta">${e.uses ? `<span class="used">used ${e.uses}×</span>` : ""}<span class="layer l-${layer.toLowerCase()}">${layer}</span></span></summary>
+      ${o.detail ? `<p class="origin">${esc(o.detail)} <span class="conf">${esc(o.confidence || "")} confidence</span></p>` : ""}
+      <h4>Forms you've met</h4><ul>${forms}</ul>
+      <h4>Where you met it</h4><ul class="ctx">${ctx}</ul>
+    </details>`;
+  }).join("");
+  return `<h1>Root Atlas</h1><div class="chips">${chips}</div><div class="roots">${list}</div>`;
+}
+
+function renderHistory() {
+  const items = [...state.scenes, SAMPLE].map((s) =>
+    `<li><button class="link" data-open="${esc(s.id)}">${esc(s.title)}</button><div class="sub">${esc(s.date)} · ${esc(s.tier || "")}${s.joins?.length ? ` · joined ${s.joins.length}×` : ""}</div></li>`).join("");
+  return `<h1>Past scenes</h1><ul class="history">${items}</ul>`;
+}
+
+function renderSettings() {
+  const st = state.settings, p = PROVIDERS[st.provider];
+  const opts = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === st.provider ? "selected" : ""}>${esc(v.label)}</option>`).join("");
+  return `<h1>Settings</h1>
+    <p class="sub">Language: ${esc(PACK.name)}</p>
+    <label>Model provider <select id="provider">${opts}</select></label>
+    <label>Server URL <input id="baseUrl" value="${esc(st.baseUrl)}"></label>
+    <label>API key ${p.needsKey ? "" : "(optional)"}
+      <input type="password" id="apiKey" value="${esc(st.apiKey)}" placeholder="${p.needsKey ? "sk-ant-…" : "leave blank for a local server"}" autocomplete="off"></label>
+    <p class="sub">${st.provider === "anthropic" ? "Stored only on this device and sent only to the server above. A scene costs a few cents." : "Any OpenAI-compatible server: llama.cpp, Ollama, LM Studio. The server must allow requests from this page (CORS)."}</p>
+    <label>Model <input id="model" value="${esc(st.model)}"></label>
+    <label>Speech rate <span id="rateVal">${st.rate}</span><input type="range" id="rate" min="0.5" max="1.2" step="0.05" value="${st.rate}"></label>
+    <label class="check"><input type="checkbox" id="autoplay" ${st.autoplay ? "checked" : ""}> Speak replies aloud when joining a scene</label>
+    <p class="sub">Voice: ${voice ? esc(`${voice.name} (${voice.lang})`) : "no Malay voice found. iPhone: Settings › Accessibility › Spoken Content › Voices › Malay. Android: add Malay in Google text-to-speech."}</p>
+    <div class="controls"><button data-action="saveSettings">Save</button>${canSpeak() ? `<button data-action="testVoice">Test voice</button>` : ""}</div>
+    <hr>
+    <h4>Your data</h4>
+    <p class="sub">${state.scenes.length} scenes, ${Object.keys(state.atlas).length} roots, all on this device.</p>
+    <div class="controls">
+      <button data-action="export">Export</button>
+      <button data-action="import">Import</button>
+      <button class="danger" data-action="reset">Clear all</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json" hidden>
+    <p class="sub">Serambi v1</p>`;
+}
+
+// ---------- word sheet ----------
+function openSheetFromRef(ref, surface) {
+  const [kind, idxStr] = ref.split(":"); const i = Number(idxStr);
+  let words, ctx;
+  if (kind === "s") {
+    const s = sceneToShow(), t = s.turns[i];
+    words = s.words; ctx = { text: t.text, translation: t.translation, scene: s.title };
+  } else {
+    const j = state.join, s = sceneById(j.sceneId), t = j.turns[i];
+    words = { ...s.words, ...j.words };
+    const line = kind === "r" ? t.recast : t;
+    ctx = { text: line.text, translation: line.translation, scene: `${s.title} (joined)` };
+  }
+  openSheet(words[norm(surface)], surface, ctx);
+}
+
+function openSheet(info, surface, ctx) {
+  const sheet = $("#sheet");
+  if (!info) {
+    sheet.innerHTML = `<div class="sheet-body"><h2>${esc(surface)}</h2><p class="sub">No analysis came back for this word.</p></div>`;
+  } else {
+    recordWord(ctx, surface, info);
+    const o = info.origin || {};
+    const aff = (info.affixes || []).filter(Boolean);
+    const differs = norm(info.root || "") !== norm(surface);
+    const layer = esc(o.layer || "Unknown");
+    sheet.innerHTML = `<div class="sheet-body">
+      <div class="sheet-top"><h2>${esc(surface)}</h2>${canSpeak() ? `<button class="icon big" data-speak="${esc(surface)}">▶︎</button>` : ""}</div>
+      <p class="gloss">${esc(info.gloss)}</p>
+      <section><h4>Form</h4>
+        <p><span class="rootchip">${esc(info.root || surface)}</span> ${aff.map((a) => `<span class="aff">${esc(a)}</span>`).join(" ")} ${!differs && !aff.length ? `<span class="sub">bare root</span>` : ""}</p>
+        ${info.formation ? `<p>${esc(info.formation)}</p>` : ""}
+      </section>
+      <section><h4>Origin</h4>
+        <p><span class="layer l-${layer.toLowerCase()}">${layer}</span> ${esc(o.detail || "")} ${o.confidence ? `<span class="conf">${esc(o.confidence)} confidence</span>` : ""}</p>
+      </section>
+      ${info.social ? `<section><h4>What it signals</h4><p>${esc(info.social)}</p></section>` : ""}
+      <p class="sub">In your Root Atlas under <b>${esc(info.root || surface)}</b>.</p>
+    </div>`;
+  }
+  sheet.classList.add("open"); $("#scrim").classList.add("open");
+}
+function closeSheet() { $("#sheet").classList.remove("open"); $("#scrim").classList.remove("open"); }
+
+// ---------- export / import ----------
+function exportData() {
+  const blob = new Blob([JSON.stringify({ app: "serambi", version: 1, lang: PACK.id, exported: new Date().toISOString(), scenes: state.scenes, atlas: state.atlas }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `serambi-${PACK.id}-${today()}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function importData(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.app !== "serambi" || data.lang !== PACK.id) throw new Error("Not a Serambi export for this language.");
+    const have = new Set(state.scenes.map((s) => s.id));
+    state.scenes = [...state.scenes, ...data.scenes.filter((s) => !have.has(s.id))].sort((a, b) => b.id.localeCompare(a.id));
+    for (const [k, v] of Object.entries(data.atlas || {})) {
+      const e = state.atlas[k];
+      state.atlas[k] = e ? { ...v, ...e, forms: { ...v.forms, ...e.forms }, contexts: [...e.contexts, ...v.contexts.filter((c) => !e.contexts.some((x) => x.text === c.text))].slice(0, 6), uses: Math.max(e.uses || 0, v.uses || 0), taps: (e.taps || 0) + (v.taps || 0) } : v;
+    }
+    save(KEY.scenes, state.scenes); save(KEY.atlas, state.atlas);
+    toast("Imported."); render();
+  } catch (e) { toast(`Import failed. ${e.message}`, 6000); }
+}
+
+// ---------- misc UI ----------
+function setLoading(msg) {
+  const el = $("#loading");
+  if (!msg) return el.classList.remove("open");
+  el.querySelector("p").textContent = msg; el.classList.add("open");
+}
+let toastTimer;
+function toast(msg, ms = 4000) {
+  const el = $("#toast");
+  el.textContent = msg; el.classList.add("open");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("open"), ms);
+}
+
+// ---------- events ----------
+document.addEventListener("click", (ev) => {
+  const t = ev.target.closest("button, a, .turn");
+  if (!t) return;
+  if (t.matches("nav button")) { if (t.dataset.view === "scene" && state.join && !state.join.done) return go("join"); return go(t.dataset.view); }
+  if (t.dataset.go) { ev.preventDefault(); return go(t.dataset.go); }
+  if (t.classList.contains("w")) return openSheetFromRef(t.dataset.ref, t.dataset.w);
+  if (t.dataset.say !== undefined) {
+    const s = sceneToShow(), i = Number(t.dataset.say), turn = s.turns[i];
+    highlightTurn(i);
+    return speak(turn.text, s.speakers.find((p) => p.id === turn.speaker)?.gender);
+  }
+  if (t.dataset.speak) return speak(t.dataset.speak, t.dataset.gender);
+  if (t.dataset.filter) { state.atlasFilter = t.dataset.filter; return render(); }
+  if (t.dataset.open) { state.current = sceneById(t.dataset.open); return go("scene"); }
+  if (t.dataset.join) return startJoin(sceneToShow(), t.dataset.join);
+  if (t.dataset.hint !== undefined) { const box = $("#say"); box.value = state.join.hints[Number(t.dataset.hint)].text; box.focus(); return; }
+  switch (t.dataset.action) {
+    case "playall": { const s = sceneToShow(); const g = Object.fromEntries(s.speakers.map((p) => [p.id, p.gender])); return speakSeq(s.turns.map((x) => ({ text: x.text, gender: g[x.speaker] })), highlightTurn); }
+    case "english": state.showAllEnglish = !state.showAllEnglish; return render();
+    case "new": return generateScene();
+    case "hints": state.join.showHints = !state.join.showHints; return render();
+    case "leave": state.join = null; return go("scene");
+    case "rejoin": { const { sceneId, roleId } = state.join; return startJoin(sceneById(sceneId), roleId); }
+    case "saveSettings": {
+      const prov = $("#provider").value;
+      state.settings = { ...state.settings, provider: prov, baseUrl: $("#baseUrl").value.trim() || PROVIDERS[prov].defaults.baseUrl,
+        apiKey: $("#apiKey").value.trim(), model: $("#model").value.trim() || PROVIDERS[prov].defaults.model,
+        rate: Number($("#rate").value), autoplay: $("#autoplay").checked };
+      save(KEY.settings, state.settings); toast("Saved.");
+      if (configured() && !state.scenes.length) { state.current = null; generateScene(); }
+      return;
+    }
+    case "testVoice": return speak(PACK.voice.test);
+    case "export": return exportData();
+    case "import": return $("#importFile").click();
+    case "reset":
+      if (confirm("Delete all scenes and your Root Atlas from this device? Export first if you want a copy.")) {
+        state.scenes = []; state.atlas = {}; state.current = null; state.join = null;
+        save(KEY.scenes, []); save(KEY.atlas, {}); render(); toast("Cleared.");
+      }
+      return;
+  }
+  if (t.classList.contains("turn")) t.querySelector(".en")?.classList.toggle("shown");
+});
+document.addEventListener("submit", (ev) => {
+  if (ev.target.id !== "sayform") return;
+  ev.preventDefault();
+  const text = $("#say").value.trim();
+  if (text && !state.busy) joinStep(text);
+});
+document.addEventListener("change", (ev) => {
+  if (ev.target.id === "importFile" && ev.target.files[0]) importData(ev.target.files[0]);
+  if (ev.target.id === "provider") {
+    const d = PROVIDERS[ev.target.value].defaults;
+    $("#baseUrl").value = d.baseUrl; $("#model").value = d.model;
+  }
+});
+document.addEventListener("input", (ev) => { if (ev.target.id === "rate") $("#rateVal").textContent = ev.target.value; });
+$("#scrim").addEventListener("click", closeSheet);
+$("#sheet").addEventListener("click", (ev) => { if (!ev.target.closest("button")) closeSheet(); });
+
+// ---------- boot ----------
+render();
+if (configured() && !state.scenes.some((x) => x.date === today())) generateScene();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});

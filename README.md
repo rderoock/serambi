@@ -1,0 +1,46 @@
+# Serambi
+
+A phone web app for learning a spoken language by watching everyday conversations and then joining them. The first language pack is Singapore Malay.
+
+*Serambi* is the veranda of a Malay house, where visitors are received and conversation happens. You learn on the serambi the way newcomers always have: you listen first, then you take part.
+
+## How it works
+
+Each day the app writes a short conversation scene set somewhere in Singapore. You listen and read as a bystander. Tap any word to see its root and affixes, how it's built, where it comes from (Austronesian, Sanskrit, Arabic, Tamil, Portuguese, Hokkien, English…), and what choosing it signals socially. Every word you tap goes into a Root Atlas that builds itself.
+
+Then you join the scene: you take one of the parts in a new version of the same situation with a small twist, and the model plays everyone else. You're never corrected. When your line is off, the other characters answer as people would, and the app shows how a speaker would naturally have said it. Roots you use well are logged, and roots you've met but not yet used come back in later scenes.
+
+No flashcards, no drills, no streaks.
+
+## Setup
+
+1. Host it: Settings › Pages in this repo, deploy from the `main` branch, root folder.
+2. Open the Pages URL on your phone and add it to the home screen (Safari: Share › Add to Home Screen).
+3. In the app's Settings, choose a model provider. For the Claude API, paste a key from console.anthropic.com. A scene costs a few cents.
+4. For audio, make sure the phone has a Malay voice. iPhone: Settings › Accessibility › Spoken Content › Voices › Malay.
+
+## Architecture
+
+The app is built so that both the language and the model can be swapped, with community-held, offline use as the long-term target.
+
+- **Language packs** (`lang/<id>/`). Everything language-specific lives here: the variety style guide, the situation ladder, origin layers, TTS locales, notes on roots, and a hand-written sample scene. The engine has no Malay in it. A pack with no TTS voice sets `voice.locales: []` and the app hides audio.
+- **Providers** (`engine/providers.js`). The engine needs one function: `complete({ system, messages, maxTokens }) -> text`. There are two providers: the Claude API, and any OpenAI-compatible server (llama.cpp, Ollama, LM Studio, vLLM). The second is the path to running against a local or community-trained model with no outside service.
+- **Prompts** (`engine/prompts.js`). Language-neutral scene and role-play prompts that ask for plain JSON, with no provider-specific features.
+- **Data.** Everything is stored on the device, namespaced by language pack. Export and Import in Settings move scenes and the Root Atlas between devices as one JSON file.
+
+### Adding a language
+
+Copy `lang/ms-sg/`, rewrite the style guide, ladder, origin layers and sample scene, and point the import at the top of `app.js` to the new pack. For languages that commercial models handle poorly, the scene prompt and word schema are the contract a community model would need to meet.
+
+## Known limits
+
+- Scenes are generated, so they're cleaner than real speech and can slip into Malaysian forms.
+- Text-to-speech voices are standard Malaysian Malay, not Singaporean.
+- Origins come from the model and carry a confidence rating. Treat low and medium as leads, not facts.
+- A local server must allow cross-origin requests from the app's URL (for Ollama, set `OLLAMA_ORIGINS`).
+
+## Next
+
+- Daily notification
+- Etymologies grounded in Wiktionary data rather than the model
+- Pack switcher in Settings once there's a second pack
