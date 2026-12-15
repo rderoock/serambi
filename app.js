@@ -3,6 +3,7 @@ import BASE from "./lang/ms/base.js";
 import SG from "./lang/ms/sg/index.js";
 import { PROVIDERS, complete, extractJSON } from "./engine/providers.js";
 import { sceneSystem, sceneUser, joinSystem } from "./engine/prompts.js";
+import { initTeach } from "./teach.js";
 
 const PACK = compose(BASE, SG);
 const SAMPLE = PACK.sample;
@@ -30,6 +31,16 @@ const state = {
   showAllEnglish: false,
   busy: false,
 };
+// Pilot setup link for remote participants: ?relay=<relay url>&code=<pilot code>[&model=<model>]
+{
+  const q = new URLSearchParams(location.search);
+  if (q.get("relay") && q.get("code")) {
+    state.settings = { ...state.settings, provider: "anthropic", baseUrl: q.get("relay"), apiKey: q.get("code"), model: q.get("model") || state.settings.model };
+    save(KEY.settings, state.settings);
+    history.replaceState(null, "", location.pathname);
+    state.view = q.get("view") || "teach";
+  }
+}
 const configured = () => !PROVIDERS[state.settings.provider]?.needsKey || !!state.settings.apiKey;
 
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -206,7 +217,7 @@ function go(view) { state.view = view; render(); window.scrollTo(0, 0); }
 function render() {
   document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === state.view || (state.view === "join" && b.dataset.view === "scene")));
   document.body.classList.toggle("joining", state.view === "join");
-  const views = { scene: renderScene, join: renderJoin, atlas: renderAtlas, history: renderHistory, settings: renderSettings };
+  const views = { scene: renderScene, join: renderJoin, atlas: renderAtlas, history: renderHistory, settings: renderSettings, teach: () => Teach.render() };
   $("#main").innerHTML = (views[state.view] || renderScene)();
 }
 
@@ -351,7 +362,7 @@ function renderSettings() {
       <button class="danger" data-action="reset">Clear all</button>
     </div>
     <input type="file" id="importFile" accept="application/json" hidden>
-    <p class="sub">Serambi v1.1</p>`;
+    <p class="sub">Serambi v1.2</p>`;
 }
 
 // ---------- word sheet ----------
@@ -497,6 +508,11 @@ $("#scrim").addEventListener("click", closeSheet);
 $("#sheet").addEventListener("click", (ev) => { if (!ev.target.closest("button")) closeSheet(); });
 
 // ---------- boot ----------
+const Teach = initTeach({
+  PACK, esc, toast, speak, canSpeak, configured, complete, extractJSON,
+  getSettings: () => state.settings,
+  rerender: () => { if (state.view === "teach") render(); },
+});
 render();
-if (configured() && !state.scenes.some((x) => x.date === today())) generateScene();
+if (configured() && state.view === "scene" && !state.scenes.some((x) => x.date === today())) generateScene();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
