@@ -28,6 +28,10 @@ Speakers are added under a pseudonym, choose whether to be named, and say what t
 
 To serve the app and a model from one machine, such as a community server, see [docs/LOCAL.md](docs/LOCAL.md).
 
+## Help test it
+
+Open **https://rderoock.github.io/serambi/** on a phone or laptop and try three things: read the level 1 scene and tap a few words; in Settings, choose **On this device** and download the smaller model; then press **New scene**. Report what happened with the [test report form](https://github.com/rderoock/serambi/issues/new?template=test-report.md), or by email to rderoock@ucsc.edu if you don't use GitHub. Device and browser matter most: the in-browser model has not yet been run on real hardware.
+
 ## Other languages
 
 A language pack holds what the app knows about one language and one community's way of speaking it. For languages that models handle poorly, the pack is written by speakers and the model is switched off. See [docs/PACKS.md](docs/PACKS.md).
