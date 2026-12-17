@@ -1,0 +1,96 @@
+// Ask: a chat for questions about the language, optionally anchored to a scene or word.
+import { askSystem } from "./engine/ask-prompt.js";
+
+export function initAsk({ PACK, esc, toast, canSpeak, configured, complete, getSettings, rerender, go }) {
+  const KEY = `serambi.${PACK.id}.chat`;
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
+  const A = { msgs: load(), ctx: null, busy: false, draft: "" };
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(A.msgs.slice(-60))); } catch {} };
+  const $ = (s) => document.querySelector(s);
+
+  const STARTERS = [
+    "What does the prefix meN- actually do?",
+    "How do I choose between kamu, awak and anda?",
+    "Why do Singapore speakers say lah and meh?",
+    "Which words here came from Arabic, Sanskrit or Chinese?",
+  ];
+
+  // **bold**, *Malay example* (tap to hear), line breaks. Escape first, then format.
+  function fmt(text) {
+    let h = esc(text);
+    h = h.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
+    h = h.replace(/\*([^*\n]+)\*/g, (_, w) => canSpeak() ? `<button type="button" class="ms" data-speak="${w}">${w}</button>` : `<i>${w}</i>`);
+    h = h.replace(/^\s*[-•]\s+/gm, "• ");
+    return h.split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
+  }
+
+  function render() {
+    const typed = $("#askbox")?.value; if (typed !== undefined && !A.fresh) A.draft = typed;
+    const msgs = A.msgs.map((m) => m.role === "user"
+      ? `<div class="msg me">${esc(m.content).replace(/\n/g, "<br>")}</div>`
+      : `<div class="msg ai">${fmt(m.content)}</div>`).join("");
+    const ctx = A.ctx
+      ? `<div class="askctx"><span>About: <b>${esc(A.ctx.label)}</b></span> <button type="button" data-ask="clearctx" aria-label="Remove">×</button></div>`
+      : (A.attachable?.() ? `<div class="askctx none"><button type="button" class="link" data-ask="attach">Attach the scene you're on</button></div>` : "");
+    const starters = !A.msgs.length ? `<div class="chips">${STARTERS.map((q) => `<button type="button" class="chip" data-askq="${esc(q)}">${esc(q)}</button>`).join("")}</div>` : "";
+    return `<h1>Ask</h1>
+      <p class="sub">Questions about words, grammar, history or usage. Answers come from the model, so check etymology against a dictionary before you rely on it.</p>
+      ${ctx}
+      <div class="msgs">${msgs}${A.busy ? `<div class="msg ai thinking">Thinking…</div>` : ""}</div>
+      ${starters}
+      <form id="askform" class="askform">
+        <textarea id="askbox" rows="2" placeholder="Ask anything…" ${A.busy ? "disabled" : ""}>${esc(A.draft)}</textarea>
+        <button type="submit" ${A.busy ? "disabled" : ""}>Send</button>
+      </form>
+      ${A.msgs.length ? `<div class="controls bottom"><button type="button" data-ask="new">New chat</button></div>` : ""}`;
+  }
+
+  function after() { // keep the newest message and the box in view
+    requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
+  }
+
+  async function send(text) {
+    if (!text || A.busy) return;
+    if (!configured()) { toast("Set up a model in Settings first."); return go("settings"); }
+    A.msgs.push({ role: "user", content: text }); A.draft = ""; A.busy = true; persist();
+    A.fresh = true; rerender(); A.fresh = false; after();
+    try {
+      let hist = A.msgs.slice(-20).map(({ role, content }) => ({ role, content }));
+      while (hist.length && hist[0].role !== "user") hist.shift();
+      const reply = await complete(getSettings(), { system: askSystem(PACK, A.ctx), messages: hist, maxTokens: 900, json: false });
+      if (!reply.trim()) throw new Error("Empty reply.");
+      A.msgs.push({ role: "assistant", content: reply.trim() });
+    } catch (e) {
+      A.msgs.pop(); A.draft = text; toast(`Couldn't get an answer. ${e.message}`, 6000);
+    }
+    A.busy = false; persist();
+    A.fresh = true; rerender(); A.fresh = false; after();
+  }
+
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.askq) { go("ask"); return send(b.dataset.askq); }
+    switch (b.dataset.ask) {
+      case "clearctx": A.ctx = null; return rerender();
+      case "attach": A.ctx = A.attachable?.() || null; return rerender();
+      case "new": if (confirm("Clear this conversation?")) { A.msgs = []; persist(); rerender(); } return;
+    }
+  });
+  document.addEventListener("submit", (ev) => {
+    if (ev.target.id !== "askform") return;
+    ev.preventDefault(); send($("#askbox").value.trim());
+  });
+  // Enter sends on a keyboard; on a phone Enter stays a line break.
+  document.addEventListener("keydown", (ev) => {
+    if (ev.target.id === "askbox" && ev.key === "Enter" && !ev.shiftKey && matchMedia("(pointer: fine)").matches) {
+      ev.preventDefault(); $("#askform").requestSubmit();
+    }
+  });
+
+  return {
+    render,
+    // Open Ask anchored to something: { label, text }, optionally with a first question.
+    open(ctx, question) { A.ctx = ctx; go("ask"); if (question) send(question); else after(); },
+    setAttachable(fn) { A.attachable = fn; },
+  };
+}

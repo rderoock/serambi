@@ -10,7 +10,7 @@ A phone web app for learning a spoken language by watching everyday conversation
 
 ## How it works
 
-Each day the app writes a short conversation scene set somewhere in Singapore. You listen and read as a bystander. Tap any word to see its root and affixes, how it's built, where it comes from (Austronesian, Sanskrit, Arabic, Tamil, Portuguese, Hokkien, English…), and what choosing it signals socially. Every word you tap goes into a Root Atlas that builds itself.
+Each day the app writes a short conversation scene set somewhere in Singapore. You listen and read as a bystander. Tap any word to see its root and affixes, how it's built, where it comes from (Austronesian, Sanskrit, Arabic, Tamil, Portuguese, Hokkien, English…), and what choosing it signals socially. Every word you tap goes into a Root Atlas that builds itself. **Ask** is a chat for follow-up questions, optionally anchored to the scene or word you're looking at; Malay examples in its answers are tappable to hear. Voices: Settings lists every voice the device exposes and defaults to the best Malay or Indonesian one, re-checked each time it speaks.
 
 Then you join the scene: you take one of the parts in a new version of the same situation with a small twist, and the model plays everyone else. You're never corrected. When your line is off, the other characters answer as people would, and the app shows how a speaker would naturally have said it. Roots you use well are logged, and roots you've met but not yet used come back in later scenes.
 

@@ -4,6 +4,7 @@ import SG from "./lang/ms/sg/index.js";
 import { PROVIDERS, complete, extractJSON } from "./engine/providers.js";
 import { sceneSystem, sceneUser, joinSystem } from "./engine/prompts.js";
 import { initTeach } from "./teach.js";
+import { initAsk } from "./ask.js";
 
 const PACK = compose(BASE, SG);
 const SAMPLE = PACK.sample;
@@ -50,19 +51,42 @@ const norm = (w) => w.toLowerCase().replace(/’/g, "'");
 
 // ---------- speech ----------
 let voice = null;
-const canSpeak = () => "speechSynthesis" in window && PACK.voice.locales.length > 0;
+const voiceList = () => ("speechSynthesis" in window ? speechSynthesis.getVoices() : []);
+const normLang = (l) => String(l || "").replace("_", "-").toLowerCase();
+// Re-picked on every utterance, so a voice installed while the app is open is found without a restart.
 function pickVoice() {
-  const voices = speechSynthesis.getVoices();
+  const voices = voiceList();
+  const chosen = state.settings.voiceURI && voices.find((v) => v.voiceURI === state.settings.voiceURI);
+  if (chosen) return (voice = chosen);
   for (const loc of PACK.voice.locales) {
-    voice = voices.find((v) => v.lang.replace("_", "-").toLowerCase().startsWith(loc.toLowerCase()));
-    if (voice) return;
+    const v = voices.find((x) => normLang(x.lang).startsWith(loc.toLowerCase()));
+    if (v) return (voice = v);
   }
-  voice = null;
+  return (voice = voices.find((x) => /melayu|malay/i.test(x.name)) || null);
 }
-if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+const canSpeak = () => "speechSynthesis" in window && PACK.voice.locales.length > 0;
+function voiceRank(v) { const l = normLang(v.lang); return l.startsWith("ms") ? 0 : l.startsWith("id") ? 1 : 2; }
+function voiceOptions() {
+  const vs = voiceList().slice().sort((a, b) => voiceRank(a) - voiceRank(b) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+  return `<option value="">Automatic (best Malay or Indonesian voice)</option>` +
+    vs.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === state.settings.voiceURI ? "selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("");
+}
+function voiceInfo() {
+  pickVoice();
+  const vs = voiceList(), langs = [...new Set(vs.map((v) => normLang(v.lang).split("-")[0]))].sort().join(", ");
+  if (voice) return `Using: ${esc(voice.name)} (${esc(voice.lang)}). ${voiceRank(voice) === 1 ? "That is an Indonesian voice, the closest your device offers." : ""}`;
+  return `No Malay or Indonesian voice found, so the app can only use your device's default. This browser sees ${vs.length} voice${vs.length === 1 ? "" : "s"}${langs ? ` (languages: ${esc(langs)})` : ""}. Android: set Google as the text-to-speech engine and download Malay there, then close and reopen this app. The browser only sees the default engine's voices. iPhone: Settings › Accessibility › Spoken Content › Voices › Malay.`;
+}
+function refreshVoiceUi() {
+  const sel = $("#voicePick"), info = $("#voiceInfo");
+  if (sel && document.activeElement !== sel) sel.innerHTML = voiceOptions();
+  if (info) info.innerHTML = voiceInfo();
+}
+if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = () => { pickVoice(); refreshVoiceUi(); }; }
 
 function utter(text, gender) {
   const u = new SpeechSynthesisUtterance(text);
+  pickVoice();
   u.lang = voice?.lang || PACK.voice.locales[0];
   if (voice) u.voice = voice;
   u.rate = Number(state.settings.rate) || 0.9;
@@ -217,8 +241,9 @@ function go(view) { state.view = view; render(); window.scrollTo(0, 0); }
 function render() {
   document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === state.view || (state.view === "join" && b.dataset.view === "scene")));
   document.body.classList.toggle("joining", state.view === "join");
-  const views = { scene: renderScene, join: renderJoin, atlas: renderAtlas, history: renderHistory, settings: renderSettings, teach: () => Teach.render() };
+  const views = { scene: renderScene, join: renderJoin, atlas: renderAtlas, history: renderHistory, settings: renderSettings, teach: () => Teach.render(), ask: () => Ask.render() };
   $("#main").innerHTML = (views[state.view] || renderScene)();
+  if (state.view === "settings") refreshVoiceUi();
 }
 
 const playBtn = (attrs, label = "Play") => canSpeak() ? `<button class="icon" ${attrs} aria-label="${label}">▶︎</button>` : "";
@@ -252,6 +277,7 @@ function renderScene() {
       <div class="controls">
         ${canSpeak() ? `<button data-action="playall">▶︎ Play scene</button>` : ""}
         <button data-action="english">${state.showAllEnglish ? "Hide" : "Show"} English</button>
+        <button data-action="askscene">Ask about this</button>
       </div>
     </header>
     <div class="turns">${turns}</div>
@@ -351,7 +377,8 @@ function renderSettings() {
     <label>Model <input id="model" value="${esc(st.model)}"></label>
     <label>Speech rate <span id="rateVal">${st.rate}</span><input type="range" id="rate" min="0.5" max="1.2" step="0.05" value="${st.rate}"></label>
     <label class="check"><input type="checkbox" id="autoplay" ${st.autoplay ? "checked" : ""}> Speak replies aloud when joining a scene</label>
-    <p class="sub">Voice: ${voice ? esc(`${voice.name} (${voice.lang})`) : "no Malay voice found. iPhone: Settings › Accessibility › Spoken Content › Voices › Malay. Android: add Malay in Google text-to-speech."}</p>
+    ${canSpeak() ? `<label>Voice <select id="voicePick">${voiceOptions()}</select></label>` : ""}
+    <p class="sub" id="voiceInfo">${voiceInfo()}</p>
     <div class="controls"><button data-action="saveSettings">Save</button>${canSpeak() ? `<button data-action="testVoice">Test voice</button>` : ""}</div>
     <hr>
     <h4>Your data</h4>
@@ -362,7 +389,7 @@ function renderSettings() {
       <button class="danger" data-action="reset">Clear all</button>
     </div>
     <input type="file" id="importFile" accept="application/json" hidden>
-    <p class="sub">Serambi v1.2</p>`;
+    <p class="sub">Serambi v1.3</p>`;
 }
 
 // ---------- word sheet ----------
@@ -381,6 +408,7 @@ function openSheetFromRef(ref, surface) {
   openSheet(words[norm(surface)], surface, ctx);
 }
 
+let lastSheet = null;
 function openSheet(info, surface, ctx) {
   const sheet = $("#sheet");
   if (!info) {
@@ -404,7 +432,9 @@ function openSheet(info, surface, ctx) {
       ${info.social ? `<section><h4>What it signals</h4><p>${esc(info.social)}</p></section>` : ""}
       ${info.variety ? `<section class="variety"><h4>In ${esc(PACK.shortName)}</h4><p>${esc(info.variety)}</p></section>` : ""}
       <p class="sub">In your Root Atlas under <b>${esc(info.root || surface)}</b>.</p>
+      <div class="controls"><button type="button" data-action="askword">Ask about this word</button></div>
     </div>`;
+    lastSheet = { surface, info, ctx };
   }
   sheet.classList.add("open"); $("#scrim").classList.add("open");
 }
@@ -464,6 +494,16 @@ document.addEventListener("click", (ev) => {
   if (t.dataset.hint !== undefined) { const box = $("#say"); box.value = state.join.hints[Number(t.dataset.hint)].text; box.focus(); return; }
   switch (t.dataset.action) {
     case "playall": { const s = sceneToShow(); const g = Object.fromEntries(s.speakers.map((p) => [p.id, p.gender])); return speakSeq(s.turns.map((x) => ({ text: x.text, gender: g[x.speaker] })), highlightTurn); }
+    case "askword": {
+      if (!lastSheet) return;
+      const { surface, info, ctx } = lastSheet, o = info.origin || {};
+      closeSheet();
+      return Ask.open({
+        label: surface,
+        text: `The word "${surface}" from the line "${ctx?.text || ""}" (${ctx?.translation || ""}), scene "${ctx?.scene || ""}".\nThe app's own analysis, which may be wrong: root ${info.root}; affixes ${(info.affixes || []).join(" ") || "none"}; gloss ${info.gloss}; origin ${o.layer || "Unknown"}, ${o.detail || ""} (${o.confidence || "?"} confidence); ${info.social || ""}`,
+      });
+    }
+    case "askscene": { const c = sceneContext(); return c && Ask.open(c); }
     case "english": state.showAllEnglish = !state.showAllEnglish; return render();
     case "new": return generateScene();
     case "hints": state.join.showHints = !state.join.showHints; return render();
@@ -473,12 +513,16 @@ document.addEventListener("click", (ev) => {
       const prov = $("#provider").value;
       state.settings = { ...state.settings, provider: prov, baseUrl: $("#baseUrl").value.trim() || PROVIDERS[prov].defaults.baseUrl,
         apiKey: $("#apiKey").value.trim(), model: $("#model").value.trim() || PROVIDERS[prov].defaults.model,
-        rate: Number($("#rate").value), autoplay: $("#autoplay").checked };
+        rate: Number($("#rate").value), autoplay: $("#autoplay").checked, voiceURI: $("#voicePick")?.value || "" };
       save(KEY.settings, state.settings); toast("Saved.");
       if (configured() && !state.scenes.length) { state.current = null; generateScene(); }
       return;
     }
-    case "testVoice": return speak(PACK.voice.test);
+    case "testVoice": {
+      state.settings.voiceURI = $("#voicePick")?.value || "";
+      speak(PACK.voice.test); refreshVoiceUi();
+      return toast(voice ? `Speaking with ${voice.name} (${voice.lang}).` : "No Malay or Indonesian voice found. Using your device default.", 5000);
+    }
     case "export": return exportData();
     case "import": return $("#importFile").click();
     case "reset":
@@ -498,6 +542,10 @@ document.addEventListener("submit", (ev) => {
 });
 document.addEventListener("change", (ev) => {
   if (ev.target.id === "importFile" && ev.target.files[0]) importData(ev.target.files[0]);
+  if (ev.target.id === "voicePick") {
+    state.settings.voiceURI = ev.target.value; save(KEY.settings, state.settings);
+    speak(PACK.voice.test); $("#voiceInfo").innerHTML = voiceInfo(); return;
+  }
   if (ev.target.id === "provider") {
     const d = PROVIDERS[ev.target.value].defaults;
     $("#baseUrl").value = d.baseUrl; $("#model").value = d.model;
@@ -507,12 +555,24 @@ document.addEventListener("input", (ev) => { if (ev.target.id === "rate") $("#ra
 $("#scrim").addEventListener("click", closeSheet);
 $("#sheet").addEventListener("click", (ev) => { if (!ev.target.closest("button")) closeSheet(); });
 
+// ---------- ask ----------
+function sceneContext() {
+  const s = state.view === "join" && state.join ? sceneById(state.join.sceneId) : sceneToShow();
+  if (!s || !s.turns) return null;
+  const byId = Object.fromEntries((s.speakers || []).map((p) => [p.id, p.name || p.id]));
+  const lines = s.turns.map((t) => `${byId[t.speaker] || t.speaker}: ${t.text} (${t.translation || ""})`).join("\n");
+  const words = Object.entries(s.words || {}).slice(0, 60).map(([w, i]) => `${w} = root ${i.root}, ${i.gloss}${i.origin?.layer && i.origin.layer !== "Unknown" ? `, ${i.origin.layer}` : ""}`).join("; ");
+  return { label: s.title, text: `Scene "${s.title}": ${s.setting || ""}\n${lines}\nThe app's word analyses, which may be wrong: ${words}` };
+}
+
 // ---------- boot ----------
 const Teach = initTeach({
   PACK, esc, toast, speak, canSpeak, configured, complete, extractJSON,
   getSettings: () => state.settings,
   rerender: () => { if (state.view === "teach") render(); },
 });
+const Ask = initAsk({ PACK, esc, toast, canSpeak, configured, complete, getSettings: () => state.settings, rerender: () => { if (state.view === "ask") render(); }, go });
+Ask.setAttachable(() => (state.scenes.length || state.current ? sceneContext() : null));
 render();
 if (configured() && state.view === "scene" && !state.scenes.some((x) => x.date === today())) generateScene();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});

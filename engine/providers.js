@@ -28,7 +28,7 @@ export const PROVIDERS = {
     label: "Local or OpenAI-compatible server",
     defaults: { baseUrl: "http://localhost:11434/v1", model: "" },
     needsKey: false,
-    async complete({ baseUrl, apiKey, model }, { system, messages, maxTokens }) {
+    async complete({ baseUrl, apiKey, model }, { system, messages, maxTokens, json = true }) {
       const headers = { "content-type": "application/json" };
       if (apiKey) headers.authorization = `Bearer ${apiKey}`;
       const res = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
@@ -37,7 +37,7 @@ export const PROVIDERS = {
         body: JSON.stringify({
           model, max_tokens: maxTokens,
           messages: [{ role: "system", content: system }, ...messages],
-          response_format: { type: "json_object" },
+          ...(json ? { response_format: { type: "json_object" } } : {}),
         }),
       });
       if (!res.ok) throw new Error(`Server ${res.status}: ${(await res.text()).slice(0, 300)}`);
