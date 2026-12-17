@@ -45,8 +45,10 @@ for (const s of scenes) {
   const words = Object.fromEntries(Object.entries(s.words || {}).map(([k, v]) => [norm(k), v]));
   for (const [w, v] of Object.entries(words)) {
     if (!v.gloss) err(`${where}: "${w}" has no gloss`);
+    if (v.note_audio && !existsSync(join(root, v.note_audio))) err(`${where}: "${w}" explanation audio not found: ${v.note_audio}`);
     if (v.origin && !P.originLayers.includes(v.origin.layer)) err(`${where}: "${w}" has origin layer "${v.origin.layer}", not in originLayers`);
   }
+  if (s.credit && !s.credit.checked) warn(`${where}: not yet confirmed by ${s.credit.told}`);
   const used = [...new Set((s.turns || []).flatMap((t) => tokens(t.text || "")))];
   const open = used.filter((w) => !words[w]);
   if (open.length) warn(`${where}: ${open.length} of ${used.length} words have no analysis (they can't be opened): ${open.slice(0, 8).join(", ")}${open.length > 8 ? ", ..." : ""}`);

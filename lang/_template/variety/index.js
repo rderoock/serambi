@@ -1,5 +1,6 @@
 // STEP 2 OF 3: one community's variety of the language, in its own words.
 import { SAMPLE_SCENE } from "./sample.js";
+import RECORDED from "./recorded.js"; // scenes recorded in the app and added with local/add-scene.mjs
 
 export default {
   id: "template",
@@ -33,9 +34,11 @@ export default {
     { tier: "FILL IN: first tier, e.g. greetings and small exchanges", situations: ["FILL IN: a situation in one line"] },
   ],
 
-  // Scenes written and recorded by speakers. SAMPLE_SCENE shows the format. Add more to `scenes`.
+  // Scenes by speakers. The easiest way to make them is in the app: Teach, then Record a scene.
+  // Export a finished scene and add it here with: node local/add-scene.mjs <file> lang/<your-pack>/variety
+  // Remove `sample` once there is a real scene.
   sample: SAMPLE_SCENE,
-  scenes: [],
+  scenes: RECORDED,
 
   // Optional: starter questions for the Ask chat, if it is turned on.
   askStarters: [],

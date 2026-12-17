@@ -7,7 +7,9 @@ import { initAsk } from "./ask.js";
 const PACK = await loadPack();
 const SAMPLE = PACK.sample;
 const POLICY = PACK.charter;                       // what the model may do with this language
-const AUTHORED = [PACK.sample, ...(PACK.scenes || [])].filter(Boolean); // scenes written by people, read-only
+const AUTHORED = [...(PACK.scenes || []), PACK.sample].filter(Boolean); // scenes written by people, read-only
+let RECORDED = [];                                // scenes recorded with speakers on this device (Teach tab)
+const PEOPLE = () => [...RECORDED, ...AUTHORED];  // speaker-made scenes, newest recordings first
 
 // ---------- storage ----------
 const NS = `serambi.${PACK.id}`;
@@ -228,7 +230,7 @@ async function joinStep(userText) {
 }
 
 function saveJoin(scene, j) {
-  if (AUTHORED.includes(scene)) return;
+  if (AUTHORED.includes(scene) || scene.recorded) return;
   scene.joins ||= [];
   scene.joins.unshift({ roleId: j.roleId, date: today(), turns: j.turns, debrief: j.debrief, words: j.words });
   scene.joins = scene.joins.slice(0, 5);
@@ -258,8 +260,8 @@ function recordWord(ctx, surface, info) {
 }
 
 // ---------- rendering ----------
-const sceneById = (id) => AUTHORED.find((s) => s.id === id) || state.scenes.find((s) => s.id === id);
-const sceneToShow = () => state.current || state.scenes[0] || AUTHORED[0];
+const sceneById = (id) => PEOPLE().find((s) => s.id === id) || state.scenes.find((s) => s.id === id);
+const sceneToShow = () => (state.current && sceneById(state.current.id)) || state.scenes[0] || RECORDED.find((s) => s.checked) || RECORDED[0] || AUTHORED[0];
 function go(view) { state.view = view; render(); window.scrollTo(0, 0); }
 
 function render() {
@@ -301,6 +303,7 @@ function renderScene() {
       <div class="tier">${esc(s.tier || "")}${isSample ? " · sample" : ""}</div>
       <h1>${esc(s.title)}</h1>
       <p class="setting">${esc(s.setting || "")}</p>
+      ${s.credit ? `<p class="credit">Told by ${esc(s.credit.told)}${s.credit.written ? `, written down by ${esc(s.credit.written)}` : ""}. ${s.credit.checked ? `Confirmed by ${esc(s.credit.checked.by)}.` : `<b>Not yet confirmed by the speaker.</b>`}</p>` : ""}
       <p class="cast">${cast}</p>
       <div class="controls">
         ${canSpeak() || s.turns.some((t) => t.audio) ? `<button data-action="playall">▶︎ Play scene</button>` : ""}
@@ -387,8 +390,8 @@ function renderAtlas() {
 }
 
 function renderHistory() {
-  const items = [...state.scenes, ...AUTHORED].map((s) =>
-    `<li><button class="link" data-open="${esc(s.id)}">${esc(s.title)}</button><div class="sub">${esc(s.date)} · ${esc(s.tier || "")}${s.joins?.length ? ` · joined ${s.joins.length}×` : ""}</div></li>`).join("");
+  const items = [...state.scenes, ...PEOPLE()].map((s) =>
+    `<li><button class="link" data-open="${esc(s.id)}">${esc(s.title)}</button><div class="sub">${esc(s.date)} · ${s.credit ? `told by ${esc(s.credit.told)}` : esc(s.tier || "")}${s.joins?.length ? ` · joined ${s.joins.length}×` : ""}</div></li>`).join("");
   return `<h1>Past scenes</h1><ul class="history">${items}</ul>`;
 }
 
@@ -430,7 +433,7 @@ function renderSettings() {
       <button class="danger" data-action="reset">Clear all</button>
     </div>
     <input type="file" id="importFile" accept="application/json" hidden>
-    <p class="sub">Serambi v1.9</p>`;
+    <p class="sub">Serambi v2.0</p>`;
 }
 
 // ---------- word sheet ----------
@@ -453,7 +456,7 @@ function openSheetFromRef(ref, surface, sentence) {
 // A word tapped inside an Ask answer: use any analysis we already hold, otherwise ask the model once and keep it.
 async function openAskWord(surface, sentence) {
   const key = norm(surface);
-  let info = sceneToShow()?.words?.[key] || [...state.scenes, ...AUTHORED].map((s) => s.words?.[key]).find(Boolean) || state.askWords[key];
+  let info = sceneToShow()?.words?.[key] || [...state.scenes, ...PEOPLE()].map((s) => s.words?.[key]).find(Boolean) || state.askWords[key];
   if (!info && !POLICY.modelAnalyses) return openSheet(null, surface, { text: sentence });
   if (!info) {
     if (!configured()) { toast("Set up a model in Settings first."); return go("settings"); }
@@ -482,6 +485,7 @@ function openSheet(info, surface, ctx) {
     const layer = esc(o.layer || "Unknown");
     sheet.innerHTML = `<div class="sheet-body">
       <div class="sheet-top"><h2>${esc(surface)}</h2>${canSpeak() ? `<button class="icon big" data-speak="${esc(surface)}">▶︎</button>` : ""}</div>
+      ${info.note_audio ? `<button class="link" data-audio="${esc(info.note_audio)}">▶︎ Hear the speaker explain it</button>` : ""}
       <p class="gloss">${esc(info.gloss)}</p>
       <section><h4>Form</h4>
         <p><span class="rootchip">${esc(info.root || surface)}</span> ${aff.map((a) => `<span class="aff">${esc(a)}</span>`).join(" ")} ${!differs && !aff.length ? `<span class="sub">bare root</span>` : ""}</p>
@@ -569,6 +573,7 @@ document.addEventListener("click", (ev) => {
     return speak(turn.text, s.speakers.find((p) => p.id === turn.speaker)?.gender);
   }
   if (t.dataset.speak) return speak(t.dataset.speak, t.dataset.gender);
+  if (t.dataset.audio) return playAudio(t.dataset.audio);
   if (t.dataset.filter) { state.atlasFilter = t.dataset.filter; return render(); }
   if (t.dataset.open) { state.current = sceneById(t.dataset.open); return go("scene"); }
   if (t.dataset.join) return startJoin(sceneToShow(), t.dataset.join);
@@ -663,9 +668,11 @@ const Teach = initTeach({
   PACK, esc, toast, speak, canSpeak, configured, complete, extractJSON,
   getSettings: () => state.settings,
   rerender: () => { if (state.view === "teach") render(); },
+  onScenesChanged: async () => { RECORDED = await Teach.learnerScenes().catch(() => []); },
 });
+RECORDED = await Teach.learnerScenes().catch(() => []);
 const Ask = initAsk({ PACK, esc, toast, canSpeak, configured, complete, getSettings: () => state.settings, rerender: () => { if (state.view === "ask") render(); }, go });
-Ask.setAttachable(() => (state.scenes.length || state.current || AUTHORED.length ? sceneContext() : null));
+Ask.setAttachable(() => (state.scenes.length || state.current || PEOPLE().length ? sceneContext() : null));
 render();
 if (POLICY.modelWritesLanguage && configured() && state.view === "scene" && !state.scenes.some((x) => x.date === today())) generateScene();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});

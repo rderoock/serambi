@@ -2,20 +2,23 @@
 // localStorage is too small for audio, so everything from teach mode lives here.
 
 const DB_NAME = "serambi-teach";
-const VERSION = 1;
+const VERSION = 2;
 let dbp;
 
 function db() {
   dbp ||= new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, VERSION);
     req.onupgradeneeded = () => {
-      const d = req.result;
-      d.createObjectStore("sessions", { keyPath: "id" });
-      const r = d.createObjectStore("records", { keyPath: "id" });
-      r.createIndex("session_id", "session_id");
-      r.createIndex("speaker_id", "speaker_id");
-      d.createObjectStore("audio", { keyPath: "id" });
-      d.createObjectStore("speakers", { keyPath: "id" });
+      const d = req.result, has = (n) => d.objectStoreNames.contains(n);
+      if (!has("sessions")) d.createObjectStore("sessions", { keyPath: "id" });
+      if (!has("records")) {
+        const r = d.createObjectStore("records", { keyPath: "id" });
+        r.createIndex("session_id", "session_id");
+        r.createIndex("speaker_id", "speaker_id");
+      }
+      if (!has("audio")) d.createObjectStore("audio", { keyPath: "id" });
+      if (!has("speakers")) d.createObjectStore("speakers", { keyPath: "id" });
+      if (!has("scenes")) d.createObjectStore("scenes", { keyPath: "id" }); // scenes recorded with speakers
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -48,8 +51,21 @@ export async function deleteSpeaker(speakerId) {
   }
   const sessions = (await all("sessions")).filter((s) => s.speaker_id === speakerId);
   for (const s of sessions) await del("sessions", s.id);
+  const scenes = (await all("scenes")).filter((s) => s.told_by === speakerId);
+  for (const s of scenes) await deleteScene(s);
   await del("speakers", speakerId);
-  return { records: recs.length, sessions: sessions.length };
+  return { records: recs.length, sessions: sessions.length, scenes: scenes.length };
 }
 
 export const blobToB64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
+
+// A recorded scene and every recording in it.
+export async function deleteScene(scene) {
+  for (const id of sceneAudioIds(scene)) await del("audio", id);
+  await del("scenes", scene.id);
+}
+export const sceneAudioIds = (scene) => [
+  ...(scene.turns || []).map((t) => t.audio),
+  ...Object.values(scene.words || {}).map((w) => w.note_audio),
+].filter(Boolean);
+export const b64ToBlob = (b64, type) => new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type });

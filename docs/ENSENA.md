@@ -1,6 +1,6 @@
 # Enseña Común: elders teach the model
 
-Status: early prototype. Teach mode in Serambi runs the correction loop on a phone, with a hosted model or a local server. The community-held version described here, with local hosting, sync and training in Aprende, is not built. "Where this stands" below says what is and is not.
+Status: early prototype. Teach mode in Serambi records scenes with speakers and runs the correction loop on a phone, with a hosted model or a local server. The community-held version described here, with local hosting, sync and training in Aprende, is not built. "Where this stands" below says what is and is not.
 
 ## The idea
 
@@ -39,10 +39,11 @@ The community decides when a variety moves from one mode to the next.
 ## Where this stands
 
 Built, in Teach mode:
+- Recording scenes with a speaker, no model involved: line by line with audio, notes on words in the speaker's own voice, a read-back the speaker confirms, credits for who told it and who wrote it down, and export into a language pack (`local/add-scene.mjs`).
 - Audio recorded in the browser (MediaRecorder) and kept in IndexedDB, one file per correction.
 - The session interface: accept, correct or reject, a record button, the reason, a speaker selector, and the three modes (Ask, Attempt with gloss, Attempt).
 - The correction record, exported as JSONL with the fields listed in section 4.
-- A first form of consent and deletion: each speaker has a pseudonymous id and four scoped consent boxes (improve this tool, document, train a model, share), and "Delete speaker and their data" removes their recordings, corrections and sessions from the device.
+- A first form of consent and deletion: each speaker has a pseudonymous id and four scoped consent boxes (improve this tool, document, train a model, share), and "Delete speaker and their data" removes their recordings, corrections, sessions and scenes from the device.
 - A first form of in-session adaptation: before each attempt the app finds earlier corrections in the same variety that share words with the situation (plain keyword matching) and gives them to the model.
 - Model providers: the Claude API, a small relay so pilot participants do not hold a key, or any OpenAI-compatible server such as llama.cpp.
 - A language-pack template ([PACKS.md](PACKS.md)) whose charter turns the model off, takes scenes and recordings from speakers, and a script that checks a pack before use. Tested with a stand-in pack, not yet with a community.

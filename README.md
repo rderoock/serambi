@@ -1,71 +1,51 @@
 # Serambi
 
-A phone web app for learning a spoken language by watching everyday conversations and then joining them. The first language pack is Singapore Malay.
+A phone app for learning a spoken language from everyday conversations: you listen to a short scene, take its words apart, ask questions, then take part yourself. The first language is Singapore Malay.
 
-*Serambi* is the veranda of a Malay house, where visitors are received and conversation happens. You learn on the serambi the way newcomers always have: you listen first, then you take part.
+*Serambi* is the veranda of a Malay house, where visitors are received and conversation happens.
 
-> **Planned: Enseña Común.** Serambi is the prototype for a learning tool in [Común](https://github.com/rderoock/comun), working directly with [Aprende](https://github.com/rderoock/aprende). In that version the scenes come from the community, not from a model. Speakers write and record them, and those recordings are also documentation for Aprende. Each community writes its own variety layer over a shared language base, and the app runs offline on community-held models. Singapore Malay is the pilot for the variety-layer design.
->
-> The core idea: youth set up sessions in which the model talks with elders in their language and the elders correct it. The elders teach the model, the youth learn by running the sessions, and every correction becomes community-owned training data and documentation. See [docs/ENSENA.md](docs/ENSENA.md) for the design and the technical work it needs. A first version runs now as **Teach** mode, piloted with Singapore Malay speakers: see [docs/PILOT.md](docs/PILOT.md). Where it stands: Teach mode works on a phone with a hosted model or a local server. Local hosting, sync and training in Aprende are not built, so the community-held version does not exist yet. [docs/ENSENA.md](docs/ENSENA.md) lists what is built and what is not.
+Serambi is also the prototype for **Enseña Común**, a learning tool for [Común](https://github.com/rderoock/comun) in which elders teach and the scenes come from the community. See [docs/ENSENA.md](docs/ENSENA.md).
 
-## Purpose
+## What it does
 
-Serambi does three jobs, in this order of importance.
+**Learn**
+- **Scene.** A new short conversation each day, read and heard as a bystander. Tap any word for its root, how it is built, where it comes from, and what choosing it says socially.
+- **Atlas.** Every word you open is filed under its root, so you see a word family grow.
+- **Ask.** Questions about words, grammar or usage, about the scene or word you are on. Words in the answers open like any other.
+- **Join.** Play one part in a new version of the scene. Nobody corrects you; the other characters answer as people would, and you see how a speaker would have said it.
 
-1. **A learning tool for one person.** It teaches Singapore Malay by what the language is made of (roots, affixes, borrowing, register) and by joining conversations, with no flashcards or drills.
-2. **A test of the dialect-layer design.** Singapore Malay is a pilot for writing a community's own variety over a shared language base. If the layer works here, with a model that already knows the language, the same structure can hold a language it does not.
-3. **The seed of Enseña Común.** The Teach mode is the correction loop that a community-held version would run with elders. It is built to be tried now and to move onto community machines later.
+**Teach** (with speakers, usually a younger person running the phone with an elder)
+- **Record a scene.** The speaker tells a short conversation. The younger person writes it down line by line, records the speaker saying each line, adds what the speaker says about words (in their own voice if they like), and reads it back for the speaker to confirm. Learners see who told it and who wrote it down. No model is involved.
+- **Correct the model.** The model tries to speak, the speaker accepts or corrects each line, and the model uses the corrections for the rest of the session. This is the pilot described in [docs/PILOT.md](docs/PILOT.md).
 
-## How it works
+Speakers are added under a pseudonym, choose whether to be named, and say what their recordings may be used for. Deleting a speaker deletes everything recorded from them on the device.
 
-Each day the app writes a short conversation scene set somewhere in Singapore. You listen and read as a bystander. Tap any word to see its root and affixes, how it's built, where it comes from (Austronesian, Sanskrit, Arabic, Tamil, Portuguese, Hokkien, English…), and what choosing it signals socially. Every word you tap goes into a Root Atlas that builds itself. **Ask** is a chat for follow-up questions, optionally anchored to the scene or word you're looking at; Every Malay word in its answers is tappable for the same word sheet, and it suggests follow-up questions. Voices: Settings lists every voice the device exposes and defaults to the best Malay or Indonesian one, re-checked each time it speaks.
+## Getting started
 
-Then you join the scene: you take one of the parts in a new version of the same situation with a small twist, and the model plays everyone else. You're never corrected. When your line is off, the other characters answer as people would, and the app shows how a speaker would naturally have said it. Roots you use well are logged, and roots you've met but not yet used come back in later scenes.
+1. Open **https://rderoock.github.io/serambi/** on your phone in Chrome or Safari and add it to the home screen.
+2. In **Settings**, paste a Claude API key (from console.anthropic.com; a scene costs a few cents). Recording scenes needs no key.
+3. For spoken Malay, the phone needs a Malay voice. Settings shows which voices the browser can use and what to do if there are none. On Android, Brave may hide them; Chrome does not.
 
-No flashcards, no drills, no streaks.
+To run on one computer with no outside service, see [docs/LOCAL.md](docs/LOCAL.md).
 
-## Setup
+## Other languages
 
-1. Host it: Settings › Pages in this repo, deploy from the `main` branch, root folder.
-2. Open the Pages URL on your phone and add it to the home screen (Safari: Share › Add to Home Screen).
-3. In the app's Settings, choose a model provider. For the Claude API, paste a key from console.anthropic.com. A scene costs a few cents.
-4. For audio, make sure the phone has a Malay voice. iPhone: Settings › Accessibility › Spoken Content › Voices › Malay. On Android, the browser must expose it: Chrome does, and Brave may not. Settings lists what the browser sees.
+A language pack holds what the app knows about one language and one community's way of speaking it. For languages that models handle poorly, the pack is written by speakers and the model is switched off. See [docs/PACKS.md](docs/PACKS.md).
 
-To run with no outside service, on one machine with a local model, see [docs/LOCAL.md](docs/LOCAL.md). `local/serve.py` serves the app and forwards model calls on the same origin, and `local/check-model.mjs` tests how well a given model follows the app's prompts.
+## Limits
 
-## Architecture
-
-The app is built so that both the language and the model can be swapped, with community-held, offline use as the long-term target.
-
-- **Base language + dialect layer** (`lang/<base>/` and `lang/<base>/<variety>/`, joined by `lang/compose.js`). The base holds what is true of the language across communities: morphology, origin layers, root conventions, a default voice. The variety layer holds how one community actually speaks: style guide, situations and places, a sample scene, and what it contrasts with. Every analysed word gets an optional "In Singapore" note when its form or use is particular to the variety, and the model is told not to invent differences. Singapore Malay over a Malay base is the pilot for this pattern. For languages with many local varieties, each community would write its own layer over a shared base. The engine has no Malay in it. A pack with no TTS voice sets `voice.locales: []` and the app hides audio.
-- **Providers** (`engine/providers.js`). The engine needs one function: `complete({ system, messages, maxTokens }) -> text`. There are two providers: the Claude API, and any OpenAI-compatible server (llama.cpp, Ollama, LM Studio, vLLM). The second is the path to running against a local or community-trained model with no outside service.
-- **Prompts** (`engine/prompts.js`). Language-neutral scene and role-play prompts that ask for plain JSON, with no provider-specific features.
-- **Data.** Everything is stored on the device, namespaced by language pack. Export and Import in Settings move scenes and the Root Atlas between devices as one JSON file.
-
-### Adding a language
-
-Copy `lang/_template/`, fill it in, register it in `lang/index.js` and check it with `node local/check-pack.mjs <id>`. The template is for languages that models handle poorly: its charter turns the model off, scenes and analyses come from speakers, and recordings replace synthetic voices. See [docs/PACKS.md](docs/PACKS.md).
-
-## Known limits
-
-- Scenes are generated, so they're cleaner than real speech and can slip into Malaysian forms.
-- Text-to-speech voices are standard Malaysian Malay, not Singaporean.
-- Origins come from the model and carry a confidence rating. Treat low and medium as leads, not facts.
-- A local model server reached from the hosted page must allow cross-origin requests from the app's URL (for Ollama, set `OLLAMA_ORIGINS`), and an HTTPS page cannot call a plain `http://` address on the network. Serving the app from the same machine with `local/serve.py` avoids both.
-- Ask answers and word lookups come from the model. Etymology is the weakest part and carries a confidence label.
-- Not yet tested: a real local model, phones on a local network, and sessions with other speakers.
+- Daily scenes, word origins and Ask answers come from a model. They can be wrong, and origins carry a confidence label. Recorded scenes come from speakers.
+- Synthetic Malay voices are Malaysian, not Singaporean.
+- Not yet tested: a real local model, phones on a local network, and sessions with speakers other than the author.
 
 ## Plan
 
-Done: scenes, join-a-scene, Root Atlas, Ask, per-variety layers, Teach mode with recording and export, a relay for remote pilots, local serving with a model checker, and a language-pack template with a charter and a pack checker.
+1. Pilot with Singapore Malay speakers, both recording scenes and correcting the model.
+2. Compare a local model with the Claude API (`local/check-model.mjs`).
+3. Fill in a real pack with a partner community and fix what the template gets wrong.
+4. Ground word origins in a source the community trusts instead of the model's memory.
+5. Local HTTPS for phones, sync to a community machine, and training in [Aprende](https://github.com/rderoock/aprende). These depend on Común's setup and on decisions that belong to the communities involved.
 
-Next, in this order:
+## For developers
 
-1. Run the pilot with Singapore Malay speakers, in person and remote ([docs/PILOT.md](docs/PILOT.md)), and use what it shows to fix the session design and the record format.
-2. Run the app against a local model on a laptop and compare it with the Claude API using `local/check-model.mjs`. This shows how far a small model gets before a community adds anything.
-3. Try the template with a partner: fill in a real pack with speakers and see what the template gets wrong.
-4. Let speakers author scenes and recordings inside the app, so they do not have to edit files. The pack format already carries recorded lines.
-5. Ground etymologies in a source the community trusts (Wiktionary for Malay; a community dictionary or Aprende's documentation elsewhere) instead of the model's memory.
-6. Local HTTPS for phones, sync to a community machine, and the training step in Aprende. These depend on Sala's networking and on decisions that belong to the communities involved.
-
-Smaller item: a daily notification.
+Static site, no build step: plain ES modules served as files. `lang/` holds the language packs (a base language plus a variety layer, joined by `lang/compose.js`, registered in `lang/index.js`). `engine/` holds the model providers (Claude API or any OpenAI-compatible server), the prompts, and on-device storage (IndexedDB for recordings). `local/` holds the local server and the checking scripts. `relay/` holds the small Cloudflare Worker used for remote pilots.

@@ -2,6 +2,7 @@
 // Pilot implementation of docs/ENSENA.md. All data stays on this device until exported.
 import * as store from "./engine/store.js";
 import { MODES, teachSystem, teachUser, retrieve } from "./engine/teach-prompt.js";
+import { initRecord } from "./record.js";
 
 export function initTeach(ctx) {
   const { PACK, esc, toast } = ctx;
@@ -15,6 +16,7 @@ export function initTeach(ctx) {
     for (const el of f.querySelectorAll("textarea, input[name]")) T.draft[el.name] = el.value;
   }
   const rerender = () => { captureDraft(); ctx.rerender(); };
+  const Rec = initRecord({ ...ctx, rerender: ctx.rerender });
 
   async function refresh() {
     T.speakers = (await store.all("speakers")).sort((a, b) => a.id.localeCompare(b.id));
@@ -135,6 +137,7 @@ export function initTeach(ctx) {
 
   // ---------- rendering ----------
   function render() {
+    if (Rec.active()) return Rec.render();
     if (T.stage === "turn") return renderTurn();
     if (T.stage === "summary") return renderSummary();
     if (T.stage === "setup") return renderSetup();
@@ -151,6 +154,8 @@ export function initTeach(ctx) {
       <h4>Add a speaker</h4>
       <label>Pseudonym <input name="pseudonym" required placeholder="e.g. SG-01" autocomplete="off"></label>
       <p class="sub">Don't use real names. Keep the key to who is who off this phone.</p>
+      <label>Name to credit them by (optional) <input name="credit" autocomplete="off"></label>
+      <p class="sub">Only if they want to be named on scenes they tell. Otherwise the pseudonym is shown.</p>
       <label>Variety <input name="variety" value="${esc(PACK.shortName)}"></label>
       <h4>What they agree to</h4>
       <label class="check"><input type="checkbox" name="improve" required> Recordings and corrections are used to test and improve this tool</label>
@@ -163,20 +168,26 @@ export function initTeach(ctx) {
   }
 
   function renderHome() {
-    const speakers = T.speakers.map((p) => `<li><b>${esc(p.id)}</b> · ${esc(p.variety)}<div class="sub">Consent: ${esc(consentLine(p.consent))}</div>
+    const speakers = T.speakers.map((p) => `<li><b>${esc(p.credit || p.id)}</b>${p.credit ? ` (${esc(p.id)})` : ""} · ${esc(p.variety)}<div class="sub">Consent: ${esc(consentLine(p.consent))}</div>
       <button class="link danger" data-t="delSpeaker" data-id="${esc(p.id)}">Delete speaker and their data</button></li>`).join("");
     const sessions = T.sessions.map((s) => `<li><b>${esc(s.speaker_id)}</b> · ${esc(s.situation)}<div class="sub">${esc(s.started.slice(0, 10))} · ${esc(MODES[s.mode])} · ${s.turns || 0} turns${s.turns ? ` · ${s.accepted || 0} accepted` : ""}</div>
       <button class="link" data-t="openSession" data-id="${esc(s.id)}">Review</button></li>`).join("");
     return `<h1>Teach</h1>
-      <p class="setting">The model is the learner. A speaker corrects it. You run the session.</p>
-      ${ctx.configured() ? "" : `<div class="banner">Set up a model in <a href="#" data-go="settings">Settings</a> first.</div>`}
-      <div class="controls"><button data-t="setup" ${T.speakers.length && ctx.configured() ? "" : "disabled"}>New session</button><button data-t="addSpeaker">Add speaker</button></div>
+      <p class="setting">Speakers teach here, usually with a younger person running the phone. They tell scenes for learners to hear, or they correct the model.</p>
+      <h4>Speakers</h4>${speakers ? `<ul class="history">${speakers}</ul>` : `<p class="empty">Add a speaker first.</p>`}
+      <div class="controls"><button data-t="addSpeaker">Add speaker</button></div>
       ${T.editingSpeaker ? speakerForm() : ""}
-      <h4>Speakers</h4>${speakers ? `<ul class="history">${speakers}</ul>` : `<p class="empty">Add a speaker before the first session.</p>`}
+      <hr><h2 class="sec">Record a scene</h2>
+      <p class="sub">A speaker tells a short everyday conversation. You write it down, record them, add what they say about words, and read it back for them to confirm. No model is involved.</p>
+      <div class="controls"><button data-r="new" ${T.speakers.length ? "" : "disabled"}>Record a scene</button></div>
+      ${Rec.homeSection()}
+      <hr><h2 class="sec">Correct the model</h2>
+      <p class="sub">The model is the learner. The speaker accepts or corrects each line, and the model uses the corrections for the rest of the session.</p>
+      ${ctx.configured() ? "" : `<div class="banner">This needs a model. Set one up in <a href="#" data-go="settings">Settings</a>.</div>`}
+      <div class="controls"><button data-t="setup" ${T.speakers.length && ctx.configured() ? "" : "disabled"}>New session</button></div>
       <h4>Sessions</h4>${sessions ? `<ul class="history">${sessions}</ul>` : `<p class="empty">None yet.</p>`}
-      <hr><h4>Pilot data</h4>
       <div class="controls"><button data-t="exportAll">Export everything</button><button data-t="exportJSONL">Export records (JSONL)</button></div>
-      <p class="sub">"Export everything" includes audio and is what remote participants should send back. The JSONL file is text only, ready for training scripts.</p>`;
+      <p class="sub">"Export everything" includes audio and is what remote participants send back. The JSONL file is text only, for training scripts.</p>`;
   }
 
   function renderSetup() {
@@ -259,9 +270,10 @@ export function initTeach(ctx) {
         case "addSpeaker": T.editingSpeaker = true; return rerender();
         case "cancelSpeaker": T.editingSpeaker = false; return rerender();
         case "delSpeaker": {
-          if (!confirm(`Delete ${b.dataset.id} and every recording and correction from them on this device? This can't be undone.`)) return;
+          if (!confirm(`Delete ${b.dataset.id} and every recording, correction and scene from them on this device? This can't be undone.`)) return;
           const n = await store.deleteSpeaker(b.dataset.id);
-          await refresh(); toast(`Deleted ${n.records} turns from ${n.sessions} sessions.`); return rerender();
+          await refresh(); await Rec.refresh(); ctx.onScenesChanged?.();
+          toast(`Deleted ${n.scenes} scenes and ${n.records} turns from ${n.sessions} sessions.`); return rerender();
         }
         case "setup": T.stage = "setup"; return rerender();
         case "home": T.stage = "home"; T.session = null; T.turns = []; T.current = null; T.verdict = null; clearRec(); await refresh(); return rerender();
@@ -301,7 +313,8 @@ export function initTeach(ctx) {
         const id = String(fd.get("pseudonym")).trim();
         if (T.speakers.some((p) => p.id === id)) return toast("That pseudonym is taken.");
         const consent = { id: uid("c"), date: new Date().toISOString(), improve: !!fd.get("improve"), document: !!fd.get("document"), train: !!fd.get("train"), share: !!fd.get("share") };
-        await store.put("speakers", { id, variety: String(fd.get("variety") || PACK.shortName).trim(), consent });
+        await store.put("speakers", { id, credit: String(fd.get("credit") || "").trim(), variety: String(fd.get("variety") || PACK.shortName).trim(), consent });
+        await Rec.refresh();
         T.editingSpeaker = false; await refresh(); return rerender();
       }
       if (fid === "t-setup") {
@@ -329,5 +342,5 @@ export function initTeach(ctx) {
   document.addEventListener("submit", onSubmit);
   document.addEventListener("change", onChange);
 
-  return { render, refresh };
+  return { render, refresh, learnerScenes: () => Rec.learnerScenes() };
 }

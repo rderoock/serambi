@@ -1,11 +1,24 @@
-# Pilot: Singapore Malay speakers correct the model
+# Pilot: Singapore Malay speakers
 
-Purpose: test the Enseña correction loop (see [ENSENA.md](ENSENA.md)) with a language commercial models already handle reasonably, before asking any community to sit through an unfinished tool. This is design testing, not research: recordings and corrections are used to improve the tool. Don't collect names, and tell participants that plainly.
+Purpose: test the two Enseña activities, recording scenes with speakers and having speakers correct the model (see [ENSENA.md](ENSENA.md)), with a language commercial models already handle reasonably, before asking any community to sit through an unfinished tool. This is design testing, not research: recordings and corrections are used to improve the tool. Don't collect names, and tell participants that plainly.
 
 ## In person, on your phone
 
-1. Open the app, go to **Teach**, tap **Add speaker**. Use a pseudonym (SG-01, SG-02…), set the variety, and tick only what they agree to.
-2. **New session**: pick the speaker, a situation, and a mode. Start with **Attempt with gloss**.
+1. Open the app, go to **Teach**, tap **Add speaker**. Use a pseudonym (SG-01, SG-02…), add a name to credit them by only if they want one, set the variety, and tick only what they agree to.
+
+### Record a scene
+
+Needs no model and no API key. The speaker must have agreed to recordings being kept.
+
+1. **Record a scene**: pick the speaker, your name as the one writing it down, what happens, and the two people in it.
+2. **Lines**: write each line as said, what it means, and record the speaker saying it.
+3. **Words**: tap words the speaker wants to explain, write what they say, and optionally record their explanation.
+4. **Read back**: play it to them. They confirm it, or you go back and change it. Any later change asks for a new confirmation.
+5. **Export** sends one file with text and audio. Learners see the scene under Past scenes, with who told it and who wrote it down.
+
+### Correct the model
+
+1. **New session**: pick the speaker, a situation, and a mode. Start with **Attempt with gloss**.
 3. Each turn: read the model's line aloud (or tap Hear it). The speaker says whether it's natural.
    - **Natural**: optionally record them saying it, and their reply in character.
    - **Correct it**: type their version, the reason if they give one, and record them saying it.
@@ -44,6 +57,8 @@ To cut someone off, remove their code and run `wrangler secret put PILOT_CODES` 
 
 ## What to look for
 
+- **Recording scenes:** how long a scene takes, where the person writing gets stuck, whether the speaker wants to explain words in their own voice, and whether they change anything at read-back.
+
 - **Does it learn within a session?** The summary compares acceptance in the first and second halves once there are at least 6 scored turns. The key check: does it repeat a form that was already corrected?
 - **Does it carry over between sessions?** New sessions pull in relevant earlier corrections for the same variety. Run the same situation twice with one speaker and compare.
 - **Is the flow bearable?** Note where you or the speaker had to wait, retype, or explain the interface. That friction is what elders would face.
@@ -52,4 +67,4 @@ To cut someone off, remove their code and run `wrangler secret put PILOT_CODES` 
 
 ## Data
 
-Everything stays on the device until exported. The full export has speakers (pseudonym, variety, consent), sessions, correction records, and audio as base64. **Export records (JSONL)** gives text-only records ready for fine-tuning scripts. Deleting a speaker removes all of their recordings and corrections from the device.
+Everything stays on the device until exported. Each recorded scene exports as its own file. The full Teach export has speakers (pseudonym, variety, consent), sessions, correction records, and audio as base64. **Export records (JSONL)** gives text-only records ready for fine-tuning scripts. Deleting a speaker removes all of their recordings, corrections and scenes from the device.

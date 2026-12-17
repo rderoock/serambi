@@ -8,7 +8,7 @@ A language pack is what the app knows about one language and one community's way
 2. Replace every line that says `FILL IN`. Leave a field empty rather than guess.
 3. Add a line for it in `lang/index.js`. It then appears in Settings, or opens with `?pack=<your-id>`.
 4. Run `node local/check-pack.mjs <your-id>`. Errors must be fixed. Warnings are choices the community should make on purpose.
-5. Add scenes to `scenes` in the same format. Each line can carry an `audio` path to a speaker's recording, which plays in place of a synthetic voice.
+5. Add scenes. The easy way is in the app: **Teach**, then **Record a scene**, with a speaker. Export the finished scene and add it with `node local/add-scene.mjs <file> lang/<your-id>/variety`. That copies the recordings into the pack and lists the scene in `variety/recorded.js`. Scenes can also be written by hand in the format of `sample.js`; any line can carry an `audio` path to a recording.
 
 ## The charter
 
@@ -24,7 +24,7 @@ A language pack is what the app knows about one language and one community's way
 
 With the model features off, the app only shows what speakers wrote. Words without an analysis say so and stay closed. A language with no phone voice plays recordings only: leave `voice.locales` empty.
 
-Teach mode does not depend on the charter. There the model attempts the language so that speakers can correct it, which is its purpose, and nothing it says is presented as correct.
+Recording scenes and Teach mode do not depend on the charter. A recorded scene comes from a speaker, and the model takes no part in it. When correcting the model, the model attempts the language so that speakers can correct it, and nothing it says is presented as correct.
 
 ## Before you publish anything
 
