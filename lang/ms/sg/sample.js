@@ -9,6 +9,7 @@ export const SAMPLE_SCENE = {
   title: "Lunch at a Geylang Serai stall",
   setting: "Geylang Serai hawker centre. An older stall owner and a young customer.",
   tier: "transactional",
+  level: 2,
   speakers: [
     { id: "A", name: "Pakcik", role: "stall owner, sixties", gender: "male" },
     { id: "B", name: "Faiz", role: "customer, twenties", gender: "male" },
@@ -68,4 +69,51 @@ export const SAMPLE_SCENE = {
     body: "In 'nanti pakcik hantar' the stall owner refers to himself in the third person, by kinship term, instead of saying saya or aku. Malay speakers often avoid bare pronouns with people of a different age, because every pronoun fixes a relationship: aku is intimate, saya is neutral but distant, kamu can sound like talking down. Kinship terms solve the problem by placing both people in a fictive family. He is pakcik, the customer is dik, and the age hierarchy is built into how they refer to each other. The customer answers in kind with pakcik. The pronoun system is a map of social relationships, and you choose your position on it every time you speak.",
   },
   target_roots: ["makan", "minum", "tengah", "sama"],
+};
+
+// Level 1: the easiest scene, shown first.
+export const FIRST_SCENE = {
+  id: "sample-voiddeck",
+  date: "sample",
+  title: "Good morning at the void deck",
+  setting: "An HDB void deck in the morning. A young woman greets an older neighbour.",
+  tier: "first words",
+  level: 1,
+  speakers: [
+    { id: "A", name: "Makcik", role: "neighbour, sixties", gender: "female" },
+    { id: "B", name: "Aisyah", role: "neighbour, twenties", gender: "female" },
+  ],
+  turns: [
+    { speaker: "B", text: "Assalamualaikum, makcik.", translation: "Peace be upon you, auntie." },
+    { speaker: "A", text: "Waalaikumsalam. Apa khabar?", translation: "And upon you. How are you?" },
+    { speaker: "B", text: "Baik, makcik. Makcik sihat?", translation: "Fine, auntie. Are you well?" },
+    { speaker: "A", text: "Sihat, alhamdulillah. Nak pergi mana?", translation: "Well, thank God. Where are you off to?" },
+    { speaker: "B", text: "Nak pergi kerja.", translation: "Going to work." },
+    { speaker: "A", text: "Okay. Jalan elok-elok.", translation: "Okay. Go carefully." },
+    { speaker: "B", text: "Terima kasih, makcik.", translation: "Thank you, auntie." },
+  ],
+  words: {
+    "assalamualaikum": SAMPLE_SCENE.words["assalamualaikum"],
+    "waalaikumsalam": SAMPLE_SCENE.words["waalaikumsalam"],
+    "apa": SAMPLE_SCENE.words["apa"],
+    "nak": SAMPLE_SCENE.words["nak"],
+    "okay": SAMPLE_SCENE.words["okay"],
+    "terima": SAMPLE_SCENE.words["terima"],
+    "kasih": SAMPLE_SCENE.words["kasih"],
+    "makcik": { root: "makcik", affixes: [], formation: "Compound of (e)mak 'mother' + (ke)cik 'small': 'little mother'.", gloss: "auntie; polite address for an older woman", origin: A("Austronesian", "emak + kecik/kecil", "high"), social: "Default respectful address for an older woman, including a neighbour you know only by sight." },
+    "khabar": { root: "khabar", affixes: [], formation: "", gloss: "news", origin: A("Arabic", "khabar 'news'", "high"), social: "Apa khabar is literally 'what news?', the everyday 'how are you'." },
+    "baik": { root: "baik", affixes: [], formation: "", gloss: "good, fine", origin: A("Austronesian", "native Malay", "medium"), social: "The usual answer to apa khabar." },
+    "sihat": { root: "sihat", affixes: [], formation: "", gloss: "healthy, well", origin: A("Arabic", "ṣiḥḥa 'health'", "high"), social: "", variety: "Singapore and Malaysian spelling; Indonesian writes sehat." },
+    "alhamdulillah": { root: "alhamdulillah", affixes: [], formation: "Fixed phrase borrowed whole.", gloss: "praise be to God", origin: A("Arabic", "al-ḥamdu lillāh", "high"), social: "Often added after saying you are well." },
+    "pergi": { root: "pergi", affixes: [], formation: "", gloss: "go", origin: A("Austronesian", "native Malay", "medium"), social: "Often shortened to gi in fast speech." },
+    "mana": { root: "mana", affixes: [], formation: "", gloss: "where, which", origin: A("Austronesian", "native question word", "high"), social: "Nak pergi mana? is a friendly greeting, not a demand to know your business." },
+    "kerja": { root: "kerja", affixes: [], formation: "", gloss: "work", origin: A("Sanskrit", "often traced to kārya 'task, work'", "medium"), social: "" },
+    "jalan": { root: "jalan", affixes: [], formation: "", gloss: "walk; road", origin: A("Austronesian", "native Malay", "medium"), social: "" },
+    "elok-elok": { root: "elok", affixes: ["REDUP"], formation: "Reduplication of elok 'good, fine': 'nicely, carefully'.", gloss: "carefully, properly", origin: A("Austronesian", "native Malay", "medium"), social: "Jalan elok-elok is the usual send-off: 'go carefully'." },
+  },
+  curiosity: {
+    title: "A greeting that asks where you are going",
+    body: "Nak pergi mana? ('where are you going?') sounds nosy in English, but between neighbours it works like 'hello'. Nobody expects a full answer. A short reply such as nak pergi kerja or just keluar sekejap ('out for a bit') is enough, and the send-off jalan elok-elok closes the exchange.",
+  },
+  target_roots: ["makcik", "khabar", "pergi", "elok"],
 };

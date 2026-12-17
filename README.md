@@ -9,7 +9,7 @@ Serambi is also the prototype for **Enseña Común**, a learning tool for [Comú
 ## What it does
 
 **Learn**
-- **Scene.** A new short conversation each day, read and heard as a bystander. Tap any word for its root, how it is built, where it comes from, and what choosing it says socially.
+- **Scene.** A short conversation, read and heard as a bystander. Tap any word for its root, how it is built, where it comes from, and what choosing it says socially. Five levels, from first words to longer talk; Easier and Harder change it any time, and the app offers the next level after five scenes. The next scene is written in the background, so it opens at once.
 - **Atlas.** Every word you open is filed under its root, so you see a word family grow.
 - **Ask.** Questions about words, grammar or usage, about the scene or word you are on. Words in the answers open like any other.
 - **Join.** Play one part in a new version of the scene. Nobody corrects you; the other characters answer as people would, and you see how a speaker would have said it.

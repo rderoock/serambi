@@ -3,17 +3,18 @@ import { PROVIDERS, complete, extractJSON } from "./engine/providers.js";
 import { sceneSystem, sceneUser, joinSystem, wordSystem } from "./engine/prompts.js";
 import { initTeach } from "./teach.js";
 import { initAsk } from "./ask.js";
+import { LEVELS, SCENES_PER_LEVEL, levelOf } from "./engine/levels.js";
 
 const PACK = await loadPack();
-const SAMPLE = PACK.sample;
+const SAMPLES = PACK.samples || [PACK.sample].filter(Boolean); // built-in scenes, easiest first
 const POLICY = PACK.charter;                       // what the model may do with this language
-const AUTHORED = [...(PACK.scenes || []), PACK.sample].filter(Boolean); // scenes written by people, read-only
+const AUTHORED = [...(PACK.scenes || []), ...SAMPLES]; // scenes written by people, read-only
 let RECORDED = [];                                // scenes recorded with speakers on this device (Teach tab)
 const PEOPLE = () => [...RECORDED, ...AUTHORED];  // speaker-made scenes, newest recordings first
 
 // ---------- storage ----------
 const NS = `serambi.${PACK.id}`;
-const KEY = { settings: "serambi.settings", scenes: `${NS}.scenes`, atlas: `${NS}.atlas`, askwords: `${NS}.askwords` };
+const KEY = { settings: "serambi.settings", scenes: `${NS}.scenes`, atlas: `${NS}.atlas`, askwords: `${NS}.askwords`, next: `${NS}.next` };
 const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn("save failed", e); toast("Storage is full. Export and clear old scenes."); } };
 
@@ -23,7 +24,7 @@ for (const k of ["scenes", "atlas"]) {
   if (old && !localStorage.getItem(KEY[k])) { localStorage.setItem(KEY[k], old); localStorage.removeItem(`serambi.${k}`); }
 }
 
-const DEFAULT_SETTINGS = { provider: "anthropic", ...PROVIDERS.anthropic.defaults, apiKey: "", rate: 0.9, autoplay: true };
+const DEFAULT_SETTINGS = { provider: "anthropic", ...PROVIDERS.anthropic.defaults, apiKey: "", rate: 0.9, autoplay: true, level: 1 };
 const state = {
   settings: { ...DEFAULT_SETTINGS, ...load(KEY.settings, {}) },
   scenes: load(KEY.scenes, []),   // newest first
@@ -34,6 +35,8 @@ const state = {
   join: null,                     // active role-play
   showAllEnglish: false,
   busy: false,
+  next: load(KEY.next, null),     // a scene written ahead of time, so "New scene" opens at once
+  prefetching: null,              // the promise of the scene being written in the background
 };
 // Pilot setup link for remote participants: ?relay=<relay url>&code=<pilot code>[&model=<model>]
 {
@@ -156,10 +159,10 @@ function wordButtons(text, words, ref) {
 const normWords = (obj) => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => [norm(k), v]));
 
 // ---------- scene generation ----------
-function pickSituation() {
-  const n = state.scenes.length;
-  const pool = n < 6 ? PACK.ladder.slice(0, 1) : n < 16 ? PACK.ladder.slice(0, 2) : PACK.ladder;
-  const tier = pool[Math.floor(Math.random() * pool.length)];
+const level = () => levelOf(state.settings.level);
+function pickSituation(lv) {
+  const tiers = lv.tiers.map((i) => PACK.ladder[i]).filter(Boolean);
+  const tier = tiers[Math.floor(Math.random() * tiers.length)] || PACK.ladder[0];
   return { tier: tier.tier, situation: tier.situations[Math.floor(Math.random() * tier.situations.length)] };
 }
 // Roots you've tapped but rarely used yourself come back first; then the ones you haven't seen in longest.
@@ -169,30 +172,66 @@ function rootsToReuse() {
     .slice(0, 12).map((e) => e.root);
 }
 
+// Writes one scene at the given level and returns it. Stores nothing.
+async function writeScene(lv) {
+  const recentTitles = state.scenes.slice(0, 8).map((s) => s.title);
+  const { tier, situation } = pickSituation(lv);
+  const text = await complete(state.settings, {
+    system: sceneSystem(PACK), maxTokens: 12000,
+    messages: [{ role: "user", content: sceneUser({ tier, situation, level: lv, reuseRoots: rootsToReuse(), recentTitles }) }],
+  });
+  const scene = extractJSON(text);
+  if (!Array.isArray(scene.turns) || !scene.turns.length) throw new Error("Scene has no turns.");
+  scene.speakers ||= []; scene.words = normWords(scene.words);
+  return Object.assign(scene, { id: `s-${Date.now()}`, situation, level: lv.n, lang: PACK.id, joins: [] });
+}
+
+// Writes the next scene in the background, quietly. Errors wait until the learner asks for it.
+function prefetch() {
+  if (!POLICY.modelWritesLanguage || !configured() || state.prefetching) return state.prefetching;
+  if (state.next && state.next.level === level().n) return null;
+  const lv = level();
+  state.prefetching = writeScene(lv)
+    .then((sc) => { if (lv.n === level().n) { state.next = sc; save(KEY.next, sc); } return sc; })
+    .catch((e) => { console.warn("prefetch failed", e); return null; })
+    .finally(() => { state.prefetching = null; });
+  return state.prefetching;
+}
+
 async function generateScene() {
   if (!POLICY.modelWritesLanguage) return toast("This pack's scenes are written by speakers, not by a model.");
   if (!configured()) { toast("Set up a model in Settings first."); return go("settings"); }
   if (state.busy) return;
-  const recentTitles = state.scenes.slice(0, 8).map((s) => s.title);
-  const { tier, situation } = pickSituation();
-  state.busy = true; setLoading(`Writing a scene: ${situation}…`);
+  const lv = level();
+  state.busy = true;
   try {
-    const text = await complete(state.settings, {
-      system: sceneSystem(PACK), maxTokens: 12000,
-      messages: [{ role: "user", content: sceneUser({ tier, situation, reuseRoots: rootsToReuse(), recentTitles }) }],
-    });
-    const scene = extractJSON(text);
-    if (!Array.isArray(scene.turns) || !scene.turns.length) throw new Error("Scene has no turns.");
-    scene.speakers ||= []; scene.words = normWords(scene.words);
-    Object.assign(scene, { id: `s-${Date.now()}`, date: today(), situation, lang: PACK.id, joins: [] });
+    let scene = state.next && state.next.level === lv.n ? state.next : null;
+    if (!scene && state.prefetching) { setLoading(`Finishing the next scene…`); scene = await state.prefetching; if (scene?.level !== lv.n) scene = null; }
+    if (!scene) { setLoading(`Writing a level ${lv.n} scene…`); scene = await writeScene(lv); }
+    state.next = null; localStorage.removeItem(KEY.next);
+    scene.date = today();
     state.scenes.unshift(scene);
     state.scenes = state.scenes.slice(0, 40);
     save(KEY.scenes, state.scenes);
     state.current = scene; state.view = "scene";
   } catch (e) {
     console.error(e); toast(`Couldn't make a scene. ${e.message}`, 8000);
-  } finally { state.busy = false; setLoading(null); render(); }
+  } finally { state.busy = false; setLoading(null); render(); prefetch(); }
 }
+
+function setLevel(n) {
+  const lv = levelOf(n);
+  if (lv.n === level().n) return;
+  state.settings = { ...state.settings, level: lv.n };
+  save(KEY.settings, state.settings);
+  if (state.next && state.next.level !== lv.n) { state.next = null; localStorage.removeItem(KEY.next); }
+  // Without a model, show the built-in scene for the new level.
+  if (!configured()) state.current = sampleFor(lv.n);
+  toast(`Level ${lv.n}: ${lv.name}`);
+  render(); prefetch();
+}
+const sampleFor = (n) => [...SAMPLES].reverse().find((s) => (s.level || 1) <= n) || SAMPLES[0];
+const scenesAtLevel = (n) => state.scenes.filter((s) => (s.level || 0) === n).length;
 
 // ---------- joining a scene ----------
 async function startJoin(scene, roleId) {
@@ -261,7 +300,7 @@ function recordWord(ctx, surface, info) {
 
 // ---------- rendering ----------
 const sceneById = (id) => PEOPLE().find((s) => s.id === id) || state.scenes.find((s) => s.id === id);
-const sceneToShow = () => (state.current && sceneById(state.current.id)) || state.scenes[0] || RECORDED.find((s) => s.checked) || RECORDED[0] || AUTHORED[0];
+const sceneToShow = () => (state.current && sceneById(state.current.id)) || state.scenes[0] || RECORDED.find((s) => s.checked) || RECORDED[0] || (PACK.scenes || [])[0] || sampleFor(level().n);
 function go(view) { state.view = view; render(); window.scrollTo(0, 0); }
 
 function render() {
@@ -279,13 +318,20 @@ const playBtn = (attrs, label = "Play", hasAudio = false) => canSpeak() || hasAu
 function renderScene() {
   const s = sceneToShow();
   if (!s) return `<h1>${esc(PACK.name)}</h1><p class="sub">This pack has no scenes yet. See docs/PACKS.md for how speakers add them.</p>`;
-  const isSample = s === SAMPLE;
+  const isSample = SAMPLES.includes(s);
   const byId = Object.fromEntries(s.speakers.map((p) => [p.id, p]));
   const needsToday = POLICY.modelWritesLanguage && configured() && !state.scenes.some((x) => x.date === today());
   const draft = POLICY.status === "draft" ? `<div class="banner">Draft pack. Speakers have not reviewed this language yet.</div>` : "";
   const banner = draft + (!POLICY.modelWritesLanguage ? "" : !configured()
     ? `<div class="banner">This is a built-in sample. Set up a model in <a href="#" data-go="settings">Settings</a> and the app will write a new scene each day.</div>`
     : needsToday ? `<div class="banner">No scene yet today. <button class="link" data-action="new">Write today's scene</button></div>` : "");
+  const lv = level();
+  const ready = POLICY.modelWritesLanguage && configured() && lv.n < LEVELS.length && scenesAtLevel(lv.n) >= SCENES_PER_LEVEL;
+  const levelBar = `<div class="levelbar">
+      <button data-level="${lv.n - 1}" ${lv.n === 1 ? "disabled" : ""}>Easier</button>
+      <span><b>Level ${lv.n}</b> of ${LEVELS.length}<br>${esc(lv.name)}</span>
+      <button data-level="${lv.n + 1}" ${lv.n === LEVELS.length ? "disabled" : ""}>Harder</button>
+    </div>${ready ? `<div class="banner">You've done ${scenesAtLevel(lv.n)} scenes at this level. <button class="link" data-level="${lv.n + 1}">Try level ${lv.n + 1}: ${esc(levelOf(lv.n + 1).name)}</button></div>` : ""}`;
 
   const turns = s.turns.map((t, i) => `<div class="turn ${t.speaker === s.speakers[0]?.id ? "left" : "right"}" data-i="${i}">
       <div class="who">${esc(byId[t.speaker]?.name || t.speaker)} ${playBtn(`data-say="${i}"`, "Play", !!t.audio)}</div>
@@ -298,7 +344,7 @@ function renderScene() {
   const roles = s.speakers.map((p) => `<button data-join="${esc(p.id)}">as ${esc(p.name)}</button>`).join("");
   const pastJoins = (s.joins || []).length ? `<p class="sub center">You've joined this scene ${s.joins.length} time${s.joins.length > 1 ? "s" : ""}.</p>` : "";
 
-  return `${banner}
+  return `${banner}${levelBar}
     <header class="scene-head">
       <div class="tier">${esc(s.tier || "")}${isSample ? " · sample" : ""}</div>
       <h1>${esc(s.title)}</h1>
@@ -321,7 +367,7 @@ function renderScene() {
       ${pastJoins}
     </section>
     <div class="controls bottom">
-      <button data-action="new" ${configured() ? "" : "disabled"}>New scene</button>
+      <button data-action="new" ${configured() ? "" : "disabled"}>${state.next && state.next.level === lv.n ? "Next scene (ready)" : "New scene"}</button>
     </div>` : ""}`;
 }
 
@@ -575,6 +621,7 @@ document.addEventListener("click", (ev) => {
   if (t.dataset.speak) return speak(t.dataset.speak, t.dataset.gender);
   if (t.dataset.audio) return playAudio(t.dataset.audio);
   if (t.dataset.filter) { state.atlasFilter = t.dataset.filter; return render(); }
+  if (t.dataset.level) return setLevel(Number(t.dataset.level));
   if (t.dataset.open) { state.current = sceneById(t.dataset.open); return go("scene"); }
   if (t.dataset.join) return startJoin(sceneToShow(), t.dataset.join);
   if (t.dataset.hint !== undefined) { const box = $("#say"); box.value = state.join.hints[Number(t.dataset.hint)].text; box.focus(); return; }
@@ -675,4 +722,5 @@ const Ask = initAsk({ PACK, esc, toast, canSpeak, configured, complete, getSetti
 Ask.setAttachable(() => (state.scenes.length || state.current || PEOPLE().length ? sceneContext() : null));
 render();
 if (POLICY.modelWritesLanguage && configured() && state.view === "scene" && !state.scenes.some((x) => x.date === today())) generateScene();
+else prefetch();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});

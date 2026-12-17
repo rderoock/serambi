@@ -21,6 +21,7 @@ export function compose(base, variety) {
     styleGuide: [base.languageNotes, variety.styleGuide].filter(Boolean).join("\n\n"),
     ladder: variety.ladder || base.ladder,
     sample: variety.sample || base.sample,
+    samples: variety.samples || base.samples || [variety.sample || base.sample].filter(Boolean), // built-in scenes by level, easiest first
     scenes: variety.scenes || base.scenes || [],          // scenes written by speakers
     glossLanguage: variety.glossLanguage || base.glossLanguage || "English",  // the language glosses and translations are written in
     askStarters: variety.askStarters || base.askStarters || [],

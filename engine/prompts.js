@@ -44,10 +44,11 @@ Return ONLY a JSON object, no markdown fences, no commentary:
 }`;
 }
 
-export function sceneUser({ tier, situation, reuseRoots, recentTitles }) {
+export function sceneUser({ tier, situation, reuseRoots, recentTitles, level }) {
   const lines = [`Tier: ${tier}`, `Situation: ${situation}`];
+  if (level) lines.push(`Level ${level.n} of 5, "${level.name}". This overrides the general length rule: ${level.turns} turns. ${level.lines}`);
   if (reuseRoots.length) lines.push(`Roots the learner has met before. Reuse 2 or 3 naturally, ideally in a different form or affix combination: ${reuseRoots.join(", ")}`);
-  lines.push(`Also introduce 3 or 4 common, useful roots the learner probably hasn't met.`);
+  if (!level) lines.push(`Also introduce 3 or 4 common, useful roots the learner probably hasn't met.`);
   if (recentTitles.length) lines.push(`Avoid repeating these recent scenes: ${recentTitles.join("; ")}`);
   lines.push(`Write the scene now.`);
   return lines.join("\n");

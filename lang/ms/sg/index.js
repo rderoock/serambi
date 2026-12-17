@@ -1,7 +1,7 @@
 // Variety layer: Singapore Malay as spoken.
 // This is the pilot for dialect layers: a base language supplies morphology and history;
 // the layer supplies how one community actually talks, what it contrasts with, and where its scenes happen.
-import { SAMPLE_SCENE } from "./sample.js";
+import { SAMPLE_SCENE, FIRST_SCENE } from "./sample.js";
 
 export default {
   id: "sg",
@@ -45,5 +45,6 @@ export default {
       "explaining a decision to an older relative", "friends arguing about the best nasi lemak", "giving advice to a younger cousin" ] },
   ],
 
-  sample: SAMPLE_SCENE,
+  sample: FIRST_SCENE,
+  samples: [FIRST_SCENE, SAMPLE_SCENE],
 };
