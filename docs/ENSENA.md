@@ -1,6 +1,6 @@
 # Enseña Común: elders teach the model
 
-Status: idea. Nothing here is built yet. This note records the design and the technical work it would take.
+Status: early prototype. Teach mode in Serambi runs the correction loop on a phone, with a hosted model or a local server. The community-held version described here, with local hosting, sync and training in Aprende, is not built. "Where this stands" below says what is and is not.
 
 ## The idea
 
@@ -36,11 +36,27 @@ For languages that commercial models barely know, early attempts will be wrong i
 
 The community decides when a variety moves from one mode to the next.
 
+## Where this stands
+
+Built, in Teach mode:
+- Audio recorded in the browser (MediaRecorder) and kept in IndexedDB, one file per correction.
+- The session interface: accept, correct or reject, a record button, the reason, a speaker selector, and the three modes (Ask, Attempt with gloss, Attempt).
+- The correction record, exported as JSONL with the fields listed in section 4.
+- A first form of consent and deletion: each speaker has a pseudonymous id and four scoped consent boxes (improve this tool, document, train a model, share), and "Delete speaker and their data" removes their recordings, corrections and sessions from the device.
+- A first form of in-session adaptation: before each attempt the app finds earlier corrections in the same variety that share words with the situation (plain keyword matching) and gives them to the model.
+- Model providers: the Claude API, a small relay so pilot participants do not hold a key, or any OpenAI-compatible server such as llama.cpp.
+
+Not built:
+- Local hosting with HTTPS from a community machine (section 1). Today the app is served from GitHub Pages, which is why the microphone works, and the model call goes to a hosted model or to a local server the phone can reach.
+- Consent recorded as audio in the speaker's language, marking revoked material for removal from training sets already exported, Local Contexts labels, and a key that maps pseudonyms to names and stays on the community machine (section 5).
+- The running lexicon and embedding-based retrieval (section 6).
+- Sync to a community machine (section 7).
+- Turning corrections into training data and training in Aprende (section 8). Aprende trains translation add-ons from sentence pairs today; it does not yet read these records.
+- Speech recognition and text-to-speech for any of these languages (section 9).
+
+So the model that answers in a session is not yet community-held, and nothing leaves a phone except the model call. Until local hosting and a local model are in place, use the app only with languages commercial models already handle, and do not send recordings of a community's language to a hosted model.
+
 ## Technical work
-
-What Serambi already has: an offline-capable web app, swappable model providers including any OpenAI-compatible local server, base-language plus variety layers, per-word analysis, and export and import.
-
-What this needs:
 
 ### 1. Local hosting with HTTPS
 Phones can only use the microphone from a secure context (HTTPS or localhost). Served from a community machine over a local network, plain `http://192.168.x.x` will not get mic access. Options: a local certificate authority (e.g. mkcert) installed once on each device, a `.local` hostname with a certificate the devices trust, or a thin native wrapper. This decision belongs with Sala's networking setup (travel router, bootable USB).
@@ -87,9 +103,9 @@ There is no speech recognition or text-to-speech for these languages, which is w
 
 ## Order of work
 
-1. **Pilot the correction loop with Singapore Malay speakers.** Commercial models are decent at Malay, so this tests the session design, record format and in-session adaptation without the cold-start problem. Everything except the language carries over.
-2. Local hosting with HTTPS, audio, IndexedDB, session interface, JSONL export.
-3. Consent records, pseudonymous speakers, revocation.
-4. Retrieval of past corrections and the running lexicon.
-5. Sync to a Común machine, then the training pipeline in Aprende.
-6. First Indigenous-language pilot with a partner community, starting in Ask mode.
+1. **Pilot the correction loop with Singapore Malay speakers.** Commercial models are decent at Malay, so this tests the session design, record format and in-session adaptation without the cold-start problem. Everything except the language carries over. *The tool is built (Teach mode, `docs/PILOT.md`, the relay). The pilot is the current step.*
+2. Local hosting with HTTPS, so the whole loop runs on a community machine. Audio, IndexedDB, the session interface and JSONL export are done. *Local hosting is next, together with Sala's networking setup and a local model.*
+3. Consent as audio, revocation that reaches exported data, and keys kept on the community machine. *First form done, rest not.*
+4. A running lexicon and better retrieval of past corrections. *Keyword retrieval done.*
+5. Sync to a Común machine, then the training pipeline in Aprende. *Not started.*
+6. First Indigenous-language pilot with a partner community, starting in Ask mode. *Not before steps 2 and 3 are done and the community, and any review board involved, have approved it. This is the community's decision, not a stage this note schedules.*
