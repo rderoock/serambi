@@ -2,7 +2,7 @@ import { compose } from "./lang/compose.js";
 import BASE from "./lang/ms/base.js";
 import SG from "./lang/ms/sg/index.js";
 import { PROVIDERS, complete, extractJSON } from "./engine/providers.js";
-import { sceneSystem, sceneUser, joinSystem } from "./engine/prompts.js";
+import { sceneSystem, sceneUser, joinSystem, wordSystem } from "./engine/prompts.js";
 import { initTeach } from "./teach.js";
 import { initAsk } from "./ask.js";
 
@@ -11,7 +11,7 @@ const SAMPLE = PACK.sample;
 
 // ---------- storage ----------
 const NS = `serambi.${PACK.id}`;
-const KEY = { settings: "serambi.settings", scenes: `${NS}.scenes`, atlas: `${NS}.atlas` };
+const KEY = { settings: "serambi.settings", scenes: `${NS}.scenes`, atlas: `${NS}.atlas`, askwords: `${NS}.askwords` };
 const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn("save failed", e); toast("Storage is full. Export and clear old scenes."); } };
 
@@ -26,6 +26,7 @@ const state = {
   settings: { ...DEFAULT_SETTINGS, ...load(KEY.settings, {}) },
   scenes: load(KEY.scenes, []),   // newest first
   atlas: load(KEY.atlas, {}),     // root -> entry
+  askWords: load(KEY.askwords, {}), // words looked up from the Ask chat, surface -> analysis
   view: "scene",
   current: null,
   join: null,                     // active role-play
@@ -392,12 +393,13 @@ function renderSettings() {
       <button class="danger" data-action="reset">Clear all</button>
     </div>
     <input type="file" id="importFile" accept="application/json" hidden>
-    <p class="sub">Serambi v1.4</p>`;
+    <p class="sub">Serambi v1.5</p>`;
 }
 
 // ---------- word sheet ----------
-function openSheetFromRef(ref, surface) {
+function openSheetFromRef(ref, surface, sentence) {
   const [kind, idxStr] = ref.split(":"); const i = Number(idxStr);
+  if (kind === "k") return openAskWord(surface, sentence || surface);
   let words, ctx;
   if (kind === "s") {
     const s = sceneToShow(), t = s.turns[i];
@@ -411,6 +413,24 @@ function openSheetFromRef(ref, surface) {
   openSheet(words[norm(surface)], surface, ctx);
 }
 
+// A word tapped inside an Ask answer: use any analysis we already hold, otherwise ask the model once and keep it.
+async function openAskWord(surface, sentence) {
+  const key = norm(surface);
+  let info = sceneToShow()?.words?.[key] || [...state.scenes, SAMPLE].map((s) => s.words?.[key]).find(Boolean) || state.askWords[key];
+  if (!info) {
+    if (!configured()) { toast("Set up a model in Settings first."); return go("settings"); }
+    if (state.busy) return;
+    state.busy = true; setLoading(`Looking up ${surface}…`);
+    try {
+      const text = await complete(state.settings, { system: wordSystem(PACK), messages: [{ role: "user", content: `Input: ${surface}\nSeen in: ${sentence}` }], maxTokens: 800 });
+      const j = extractJSON(text);
+      info = j[key] || Object.values(j)[0];
+      if (info) { state.askWords[key] = info; save(KEY.askwords, state.askWords); }
+    } catch (e) { toast(`Couldn't look that up. ${e.message}`, 6000); }
+    finally { state.busy = false; setLoading(null); }
+  }
+  openSheet(info, surface, { text: sentence, translation: "", scene: "Ask" });
+}
 let lastSheet = null;
 function openSheet(info, surface, ctx) {
   const sheet = $("#sheet");
@@ -484,7 +504,7 @@ document.addEventListener("click", (ev) => {
   if (!t) return;
   if (t.matches("nav button")) { if (t.dataset.view === "scene" && state.join && !state.join.done) return go("join"); return go(t.dataset.view); }
   if (t.dataset.go) { ev.preventDefault(); return go(t.dataset.go); }
-  if (t.classList.contains("w")) return openSheetFromRef(t.dataset.ref, t.dataset.w);
+  if (t.classList.contains("w")) return openSheetFromRef(t.dataset.ref, t.dataset.w, t.dataset.ctx);
   if (t.dataset.say !== undefined) {
     const s = sceneToShow(), i = Number(t.dataset.say), turn = s.turns[i];
     highlightTurn(i);

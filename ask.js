@@ -15,11 +15,26 @@ export function initAsk({ PACK, esc, toast, canSpeak, configured, complete, getS
     "Which words here came from Arabic, Sanskrit or Chinese?",
   ];
 
-  // **bold**, *Malay example* (tap to hear), line breaks. Escape first, then format.
+  // The model ends each reply with "FOLLOWUPS: a | b | c". Split it off.
+  function splitFollowups(text) {
+    const m = text.match(/\n?\s*FOLLOWUPS:\s*([^\n]*)\s*$/i);
+    if (!m) return { body: text.trim(), followups: [] };
+    return { body: text.slice(0, m.index).trim(), followups: m[1].split("|").map((q) => q.trim()).filter((q) => q.length > 3 && q.length < 100).slice(0, 3) };
+  }
+
+  // **bold**, *Malay words* (each tappable for its analysis), line breaks. Escape everything the model wrote.
   function fmt(text) {
-    let h = esc(text);
-    h = h.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
-    h = h.replace(/\*([^*\n]+)\*/g, (_, w) => canSpeak() ? `<button type="button" class="ms" data-speak="${w}">${w}</button>` : `<i>${w}</i>`);
+    const sentences = text.split(/(?<=[.!?])\s+|\n+/).map((x) => x.replace(/\*+/g, ""));
+    const slots = [], hold = (html) => `\u0001${slots.push(html) - 1}\u0001`;
+    let raw = text.replace(/\*\*([^*\n]+)\*\*/g, (_, t) => hold(`<b>${esc(t)}</b>`));
+    raw = raw.replace(/\*([^*\n]+)\*/g, (_, ph) => {
+      const sent = (sentences.find((x) => x.includes(ph)) || ph).slice(0, 160);
+      return hold(`<span class="mph">${ph.split(/(\s+)/).map((tok) => {
+        const w = tok.replace(/^[^\p{L}-]+|[^\p{L}-]+$/gu, "");
+        return w ? `<button type="button" class="w ms" data-ref="k:0" data-w="${esc(w)}" data-ctx="${esc(sent)}">${esc(tok)}</button>` : esc(tok);
+      }).join("")}</span>`);
+    });
+    let h = esc(raw).replace(/\u0001(\d+)\u0001/g, (_, i) => slots[Number(i)]);
     h = h.replace(/^\s*[-•]\s+/gm, "• ");
     return h.split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
   }
@@ -32,12 +47,15 @@ export function initAsk({ PACK, esc, toast, canSpeak, configured, complete, getS
     const ctx = A.ctx
       ? `<div class="askctx"><span>About: <b>${esc(A.ctx.label)}</b></span> <button type="button" data-ask="clearctx" aria-label="Remove">×</button></div>`
       : (A.attachable?.() ? `<div class="askctx none"><button type="button" class="link" data-ask="attach">Attach the scene you're on</button></div>` : "");
+    const last = A.msgs[A.msgs.length - 1];
+    const follow = !A.busy && last?.role === "assistant" && last.followups?.length
+      ? `<div class="chips follow">${last.followups.map((q) => `<button type="button" class="chip" data-askq="${esc(q)}">${esc(q)}</button>`).join("")}</div>` : "";
     const starters = !A.msgs.length ? `<div class="chips">${STARTERS.map((q) => `<button type="button" class="chip" data-askq="${esc(q)}">${esc(q)}</button>`).join("")}</div>` : "";
     return `<h1>Ask</h1>
       <p class="sub">Questions about words, grammar, history or usage. Answers come from the model, so check etymology against a dictionary before you rely on it.</p>
       ${ctx}
       <div class="msgs">${msgs}${A.busy ? `<div class="msg ai thinking">Thinking…</div>` : ""}</div>
-      ${starters}
+      ${follow}${starters}
       <form id="askform" class="askform">
         <textarea id="askbox" rows="2" placeholder="Ask anything…" ${A.busy ? "disabled" : ""}>${esc(A.draft)}</textarea>
         <button type="submit" ${A.busy ? "disabled" : ""}>Send</button>
@@ -57,9 +75,9 @@ export function initAsk({ PACK, esc, toast, canSpeak, configured, complete, getS
     try {
       let hist = A.msgs.slice(-20).map(({ role, content }) => ({ role, content }));
       while (hist.length && hist[0].role !== "user") hist.shift();
-      const reply = await complete(getSettings(), { system: askSystem(PACK, A.ctx), messages: hist, maxTokens: 900, json: false });
+      const reply = await complete(getSettings(), { system: askSystem(PACK, A.ctx), messages: hist, maxTokens: 1500, json: false });
       if (!reply.trim()) throw new Error("Empty reply.");
-      A.msgs.push({ role: "assistant", content: reply.trim() });
+      { const { body, followups } = splitFollowups(reply.trim()); A.msgs.push({ role: "assistant", content: body, followups }); }
     } catch (e) {
       A.msgs.pop(); A.draft = text; toast(`Couldn't get an answer. ${e.message}`, 6000);
     }

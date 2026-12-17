@@ -97,3 +97,19 @@ Every reply is ONLY a JSON object, no fences, no commentary:
 }
 The first user message is START: open the conversation in character.`;
 }
+
+// One word or affix on demand, for the Ask chat.
+export function wordSystem(pack) {
+  return `You analyse single words of ${pack.name} for one adult learner.
+
+THE LEARNER
+${pack.learner}
+
+${pack.styleGuide}
+
+${WORD_SCHEMA(pack)}
+If the input is an affix or fragment such as meN-, di-, -kan or ber-, treat that item itself as the entry: root is the affix as written, formation says what it does to a root and how its form shifts before different sounds, gloss gives its function.
+
+OUTPUT
+Return ONLY a JSON object keyed by the lowercased input: { "word": { "root": "", "affixes": [], "formation": "", "gloss": "", "origin": { "layer": "", "detail": "", "confidence": "" }, "social": "", "variety": "" } }`;
+}
