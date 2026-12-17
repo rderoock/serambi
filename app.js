@@ -393,7 +393,7 @@ function renderSettings() {
       <button class="danger" data-action="reset">Clear all</button>
     </div>
     <input type="file" id="importFile" accept="application/json" hidden>
-    <p class="sub">Serambi v1.5</p>`;
+    <p class="sub">Serambi v1.6</p>`;
 }
 
 // ---------- word sheet ----------
@@ -523,6 +523,9 @@ document.addEventListener("click", (ev) => {
       closeSheet();
       return Ask.open({
         label: surface,
+        line: ctx?.text || "",
+        placeholder: `Ask about ${surface}…`,
+        starters: [`How is ${surface} built?`, `Where does ${surface} come from?`, `How do people use ${surface} in Singapore?`, `What other words share its root?`],
         text: `The word "${surface}" from the line "${ctx?.text || ""}" (${ctx?.translation || ""}), scene "${ctx?.scene || ""}".\nThe app's own analysis, which may be wrong: root ${info.root}; affixes ${(info.affixes || []).join(" ") || "none"}; gloss ${info.gloss}; origin ${o.layer || "Unknown"}, ${o.detail || ""} (${o.confidence || "?"} confidence); ${info.social || ""}`,
       });
     }
@@ -586,7 +589,9 @@ function sceneContext() {
   const byId = Object.fromEntries((s.speakers || []).map((p) => [p.id, p.name || p.id]));
   const lines = s.turns.map((t) => `${byId[t.speaker] || t.speaker}: ${t.text} (${t.translation || ""})`).join("\n");
   const words = Object.entries(s.words || {}).slice(0, 60).map(([w, i]) => `${w} = root ${i.root}, ${i.gloss}${i.origin?.layer && i.origin.layer !== "Unknown" ? `, ${i.origin.layer}` : ""}`).join("; ");
-  return { label: s.title, text: `Scene "${s.title}": ${s.setting || ""}\n${lines}\nThe app's word analyses, which may be wrong: ${words}` };
+  return { label: s.title, placeholder: "Ask about this scene…",
+    starters: ["What is the most interesting grammar in this scene?", "Which words here came from other languages?", "How would this sound in a more formal setting?"],
+    text: `Scene "${s.title}": ${s.setting || ""}\n${lines}\nThe app's word analyses, which may be wrong: ${words}` };
 }
 
 // ---------- boot ----------

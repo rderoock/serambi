@@ -168,3 +168,5 @@ ol.plain { list-style: none; }
 .askform textarea { flex: 1; font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); resize: none; }
 .askform button { background: var(--accent); color: var(--bg); border: none; border-radius: 12px; padding: 12px 16px; }
 .askform button:disabled { opacity: .4; }
+.ctxline { display: block; font-size: .78rem; color: var(--muted); margin-top: 2px; }
+.msgnote { align-self: center; font-size: .75rem; color: var(--muted); padding: 2px 0; }

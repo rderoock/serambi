@@ -41,23 +41,24 @@ export function initAsk({ PACK, esc, toast, canSpeak, configured, complete, getS
 
   function render() {
     const typed = $("#askbox")?.value; if (typed !== undefined && !A.fresh) A.draft = typed;
-    const msgs = A.msgs.map((m) => m.role === "user"
+    const msgs = A.msgs.map((m) => m.role === "note" ? `<div class="msgnote">${esc(m.content)}</div>` : m.role === "user"
       ? `<div class="msg me">${esc(m.content).replace(/\n/g, "<br>")}</div>`
       : `<div class="msg ai">${fmt(m.content)}</div>`).join("");
     const ctx = A.ctx
-      ? `<div class="askctx"><span>About: <b>${esc(A.ctx.label)}</b></span> <button type="button" data-ask="clearctx" aria-label="Remove">×</button></div>`
+      ? `<div class="askctx"><span>About: <b>${esc(A.ctx.label)}</b>${A.ctx.line ? `<span class="ctxline">${esc(A.ctx.line)}</span>` : ""}</span> <button type="button" data-ask="clearctx" aria-label="Remove">×</button></div>`
       : (A.attachable?.() ? `<div class="askctx none"><button type="button" class="link" data-ask="attach">Attach the scene you're on</button></div>` : "");
     const last = A.msgs[A.msgs.length - 1];
     const follow = !A.busy && last?.role === "assistant" && last.followups?.length
       ? `<div class="chips follow">${last.followups.map((q) => `<button type="button" class="chip" data-askq="${esc(q)}">${esc(q)}</button>`).join("")}</div>` : "";
-    const starters = !A.msgs.length ? `<div class="chips">${STARTERS.map((q) => `<button type="button" class="chip" data-askq="${esc(q)}">${esc(q)}</button>`).join("")}</div>` : "";
+    const fresh = !A.msgs.length || last?.role === "note";
+    const starters = fresh ? `<div class="chips">${(A.ctx?.starters || STARTERS).map((q) => `<button type="button" class="chip" data-askq="${esc(q)}">${esc(q)}</button>`).join("")}</div>` : "";
     return `<h1>Ask</h1>
       <p class="sub">Questions about words, grammar, history or usage. Answers come from the model, so check etymology against a dictionary before you rely on it.</p>
       ${ctx}
       <div class="msgs">${msgs}${A.busy ? `<div class="msg ai thinking">Thinking…</div>` : ""}</div>
       ${follow}${starters}
       <form id="askform" class="askform">
-        <textarea id="askbox" rows="2" placeholder="Ask anything…" ${A.busy ? "disabled" : ""}>${esc(A.draft)}</textarea>
+        <textarea id="askbox" rows="2" placeholder="${esc(A.ctx?.placeholder || "Ask anything…")}" ${A.busy ? "disabled" : ""}>${esc(A.draft)}</textarea>
         <button type="submit" ${A.busy ? "disabled" : ""}>Send</button>
       </form>
       ${A.msgs.length ? `<div class="controls bottom"><button type="button" data-ask="new">New chat</button></div>` : ""}`;
@@ -73,7 +74,7 @@ export function initAsk({ PACK, esc, toast, canSpeak, configured, complete, getS
     A.msgs.push({ role: "user", content: text }); A.draft = ""; A.busy = true; persist();
     A.fresh = true; rerender(); A.fresh = false; after();
     try {
-      let hist = A.msgs.slice(-20).map(({ role, content }) => ({ role, content }));
+      let hist = A.msgs.filter((m) => m.role !== "note").slice(-20).map(({ role, content }) => ({ role, content }));
       while (hist.length && hist[0].role !== "user") hist.shift();
       const reply = await complete(getSettings(), { system: askSystem(PACK, A.ctx), messages: hist, maxTokens: 1500, json: false });
       if (!reply.trim()) throw new Error("Empty reply.");
@@ -108,7 +109,10 @@ export function initAsk({ PACK, esc, toast, canSpeak, configured, complete, getS
   return {
     render,
     // Open Ask anchored to something: { label, text }, optionally with a first question.
-    open(ctx, question) { A.ctx = ctx; go("ask"); if (question) send(question); else after(); },
+    open(ctx, question) {
+      A.ctx = ctx;
+      if (A.msgs.length && A.msgs[A.msgs.length - 1].role !== "note") A.msgs.push({ role: "note", content: `Now asking about: ${ctx.label}` });
+      go("ask"); if (question) send(question); else after(); },
     setAttachable(fn) { A.attachable = fn; },
   };
 }
