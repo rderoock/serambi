@@ -8,12 +8,8 @@ export function initAsk({ PACK, esc, toast, canSpeak, configured, complete, getS
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(A.msgs.slice(-60))); } catch {} };
   const $ = (s) => document.querySelector(s);
 
-  const STARTERS = [
-    "What does the prefix meN- actually do?",
-    "How do I choose between kamu, awak and anda?",
-    "Why do Singapore speakers say lah and meh?",
-    "Which words here came from Arabic, Sanskrit or Chinese?",
-  ];
+  const STARTERS = PACK.askStarters?.length ? PACK.askStarters
+    : ["How are words built in this language?", "Which words here came from other languages?", "What does this variety do differently from its neighbours?"];
 
   // The model ends each reply with "FOLLOWUPS: a | b | c". Split it off.
   function splitFollowups(text) {
@@ -22,7 +18,7 @@ export function initAsk({ PACK, esc, toast, canSpeak, configured, complete, getS
     return { body: text.slice(0, m.index).trim(), followups: m[1].split("|").map((q) => q.trim()).filter((q) => q.length > 3 && q.length < 100).slice(0, 3) };
   }
 
-  // **bold**, *Malay words* (each tappable for its analysis), line breaks. Escape everything the model wrote.
+  // **bold**, *words of the language* (each tappable for its analysis), line breaks. Escape everything the model wrote.
   function fmt(text) {
     const sentences = text.split(/(?<=[.!?])\s+|\n+/).map((x) => x.replace(/\*+/g, ""));
     const slots = [], hold = (html) => `\u0001${slots.push(html) - 1}\u0001`;

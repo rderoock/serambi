@@ -11,6 +11,14 @@ export default {
   // What this variety is distinguished from. Drives the "In Singapore" layer on each word.
   contrastWith: "standard Malaysian Malay and Indonesian",
   voice: { locales: ["ms-SG", "ms-MY", "ms", "id-ID", "id"] },
+  // The model writes the scenes and the analyses here, because commercial models handle Malay well.
+  charter: { status: "model-generated", authors: ["Roberto de Roock"], orthography: "Rumi (Latin script), common spelling", sharing: "Public. Contains no recordings of community speech.", notes: "Scenes and word analyses are written by a model. Origins carry a confidence label. Not reviewed by speakers." },
+  askStarters: [
+    "What does the prefix meN- actually do?",
+    "How do I choose between kamu, awak and anda?",
+    "Why do Singapore speakers say lah and meh?",
+    "Which words here came from Arabic, Sanskrit or Chinese?",
+  ],
 
   styleGuide: `VARIETY: SINGAPORE MALAY AS SPOKEN
 - Natural, everyday spoken Malay as used by Malay Singaporeans. Not textbook formal, not social-media shorthand.

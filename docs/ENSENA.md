@@ -45,6 +45,7 @@ Built, in Teach mode:
 - A first form of consent and deletion: each speaker has a pseudonymous id and four scoped consent boxes (improve this tool, document, train a model, share), and "Delete speaker and their data" removes their recordings, corrections and sessions from the device.
 - A first form of in-session adaptation: before each attempt the app finds earlier corrections in the same variety that share words with the situation (plain keyword matching) and gives them to the model.
 - Model providers: the Claude API, a small relay so pilot participants do not hold a key, or any OpenAI-compatible server such as llama.cpp.
+- A language-pack template ([PACKS.md](PACKS.md)) whose charter turns the model off, takes scenes and recordings from speakers, and a script that checks a pack before use. Tested with a stand-in pack, not yet with a community.
 - Local serving on one machine (`local/serve.py`, [LOCAL.md](LOCAL.md)): the app and the model server behind one address, with a script (`local/check-model.mjs`) that tests how well a model follows the app's prompts. Tested against a stand-in server, not yet a real local model.
 
 Not built:

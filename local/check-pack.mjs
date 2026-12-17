@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+// Checks a language pack before anyone uses it:  node local/check-pack.mjs <pack id>   (ids are in lang/index.js)
+// Errors must be fixed. Warnings are things the community should decide on purpose.
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { PACKS } from "../lang/index.js";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const id = process.argv[2];
+if (!id || !PACKS[id]) { console.error(`Usage: node local/check-pack.mjs <pack id>\nPacks: ${Object.keys(PACKS).join(", ")}`); process.exit(2); }
+const P = await PACKS[id].load();
+const errors = [], warns = [];
+const err = (m) => errors.push(m), warn = (m) => warns.push(m);
+const norm = (w) => w.toLowerCase().replace(/’/g, "'");
+const tokens = (t) => (t.match(/[\p{L}\p{M}'’]+(?:-[\p{L}\p{M}'’]+)*/gu) || []).map(norm);
+
+for (const k of ["name", "learner", "styleGuide"]) if (!String(P[k] || "").trim()) err(`${k} is empty`);
+if (!P.originLayers?.includes("Unknown")) err(`originLayers must include "Unknown"`);
+if (!P.ladder?.length || !P.ladder.every((t) => t.tier && t.situations?.length)) err("ladder needs at least one tier with at least one situation");
+const scenes = [P.sample, ...(P.scenes || [])].filter(Boolean);
+if (!scenes.length) err("the pack has no scenes (set `sample` or add to `scenes`)");
+
+// Anything still marked FILL IN
+const left = [];
+(function walk(o, path) {
+  if (typeof o === "string") { if (/FILL IN/.test(o)) left.push(path); }
+  else if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) if (k !== "load") walk(v, `${path}.${k}`);
+})(P, "pack");
+if (left.length) err(`${left.length} placeholder${left.length > 1 ? "s" : ""} still say FILL IN: ${left.slice(0, 6).join(", ")}${left.length > 6 ? ", ..." : ""}`);
+
+for (const s of scenes) {
+  const where = `scene "${s.id}"`;
+  const ids = new Set((s.speakers || []).map((p) => p.id));
+  if (!ids.size) err(`${where}: no speakers`);
+  if (!(s.turns || []).length) err(`${where}: no turns`);
+  let noAudio = 0;
+  for (const [i, t] of (s.turns || []).entries()) {
+    if (!ids.has(t.speaker)) err(`${where}, turn ${i + 1}: speaker "${t.speaker}" is not in the cast`);
+    if (!t.text?.trim()) err(`${where}, turn ${i + 1}: no text`);
+    if (!t.translation?.trim()) warn(`${where}, turn ${i + 1}: no translation`);
+    if (t.audio) { if (!existsSync(join(root, t.audio))) err(`${where}, turn ${i + 1}: audio file not found: ${t.audio}`); } else noAudio++;
+  }
+  if (noAudio && !P.voice.locales.length) warn(`${where}: ${noAudio} line${noAudio > 1 ? "s have" : " has"} no recording and the pack has no synthetic voice, so they will be silent`);
+  const words = Object.fromEntries(Object.entries(s.words || {}).map(([k, v]) => [norm(k), v]));
+  for (const [w, v] of Object.entries(words)) {
+    if (!v.gloss) err(`${where}: "${w}" has no gloss`);
+    if (v.origin && !P.originLayers.includes(v.origin.layer)) err(`${where}: "${w}" has origin layer "${v.origin.layer}", not in originLayers`);
+  }
+  const used = [...new Set((s.turns || []).flatMap((t) => tokens(t.text || "")))];
+  const open = used.filter((w) => !words[w]);
+  if (open.length) warn(`${where}: ${open.length} of ${used.length} words have no analysis (they can't be opened): ${open.slice(0, 8).join(", ")}${open.length > 8 ? ", ..." : ""}`);
+}
+
+const c = P.charter;
+if (c.status === "draft") warn(`status is "draft": every scene shows a banner until speakers review it`);
+if (["speaker-reviewed", "community-approved"].includes(c.status) && !c.review) warn("status says speakers reviewed it but `review` does not say who");
+if (!c.authors.length) warn("no authors named");
+if (!c.sharing) warn("`sharing` is empty: nothing says what may leave the community");
+if (!c.orthography) warn("`orthography` is empty");
+if (c.modelWritesLanguage) warn("a model will write scenes and play parts in this language. Have a speaker read what it produces before anyone learns from it");
+if (c.modelAnalyses) warn("a model will guess at roots and origins for words no one analysed. Treat them as unverified");
+if (c.ask) warn("the Ask chat answers from the model's memory, not from the community");
+
+console.log(`${PACKS[id].label} (${id}): ${scenes.length} scene${scenes.length === 1 ? "" : "s"}, status ${c.status}`);
+for (const e of errors) console.log(`  ERROR  ${e}`);
+for (const w of warns) console.log(`  warn   ${w}`);
+if (!errors.length && !warns.length) console.log("  ok");
+process.exit(errors.length ? 1 : 0);

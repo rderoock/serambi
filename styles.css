@@ -171,3 +171,4 @@ ol.plain { list-style: none; }
 .ctxline { display: block; font-size: .78rem; color: var(--muted); margin-top: 2px; }
 .msgnote { align-self: center; font-size: .75rem; color: var(--muted); padding: 2px 0; }
 .msg .anchor { font-size: .75rem; opacity: .75; border-bottom: 1px solid rgba(255,255,255,.25); padding-bottom: 4px; margin-bottom: 6px; }
+nav button[hidden] { display: none; }

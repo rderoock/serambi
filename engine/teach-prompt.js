@@ -9,9 +9,9 @@ export const MODES = {
 
 export function teachSystem(pack, { situation, mode, variety }) {
   const modeRules = {
-    ask: `MODE: ASK. You do not attempt the language. Write your turn in English as a short question asking the speaker how they would say the next natural thing in this situation, e.g. "How would you ask the stall owner for less sugar?" Put the question in "attempt" and leave "gloss" empty.`,
-    gloss: `MODE: ATTEMPT WITH GLOSS. Write your next line in the language, and in "gloss" give the English of what you are trying to say, so the speaker can see your intent even if your wording is wrong.`,
-    attempt: `MODE: ATTEMPT. Write your next line in the language. Still fill "gloss" with the English, but it is hidden unless the speaker asks.`,
+    ask: `MODE: ASK. You do not attempt the language. Write your turn in ${pack.glossLanguage} as a short question asking the speaker how they would say the next natural thing in this situation, e.g. "How would you ask the stall owner for less sugar?" Put the question in "attempt" and leave "gloss" empty.`,
+    gloss: `MODE: ATTEMPT WITH GLOSS. Write your next line in the language, and in "gloss" give the ${pack.glossLanguage} of what you are trying to say, so the speaker can see your intent even if your wording is wrong.`,
+    attempt: `MODE: ATTEMPT. Write your next line in the language. Still fill "gloss" with the ${pack.glossLanguage}, but it is hidden unless the speaker asks.`,
   }[mode];
 
   return `You are a learner of ${pack.name}${variety && variety !== pack.shortName ? ` (specifically the ${variety} variety)` : ""}, practising with a native speaker who will correct you. The speaker is the authority. You are here to learn their way of speaking, not to teach them.
@@ -33,7 +33,7 @@ HOW TO LEARN
 
 OUTPUT
 Only a JSON object, no fences, no commentary:
-{ "attempt": "your line", "gloss": "English of what you mean", "used": ["ids of earlier corrections you applied, if any"] }`;
+{ "attempt": "your line", "gloss": "${pack.glossLanguage} of what you mean", "used": ["ids of earlier corrections you applied, if any"] }`;
 }
 
 // Builds the user message for the next turn from this session's turns and retrieved past corrections.

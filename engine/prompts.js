@@ -5,7 +5,7 @@ Keys are lowercased surface forms exactly as they appear in the text, punctuatio
 - root: the base word. ${pack.rootNotes || ""}
 - affixes: list like ["ber-"], ["meN-", "-kan"], ["se-"]; empty if none. Reduplication is "REDUP".
 - formation: one short line on how the word is built and what the affix does to the meaning, or "".
-- gloss: short English meaning in this context.
+- gloss: short ${pack.glossLanguage} meaning in this context.
 - origin: { "layer": one of ${pack.originLayers.join(" | ")}, "detail": source word and a few words of history, "confidence": high | medium | low }. If unsure, say Unknown or low. Never invent a source form.
 - social: one short line on what choosing this word signals (register, relationship, tone), or "".
 - variety: one short line ONLY if this form, meaning, or usage is particular to ${pack.name} or differs from ${pack.contrastWith || "other varieties"}; otherwise "". Do not invent differences.
@@ -33,11 +33,11 @@ One short deep dive (80 to 140 words) on the most interesting grammatical, morph
 OUTPUT
 Return ONLY a JSON object, no markdown fences, no commentary:
 {
-  "title": "short English title",
+  "title": "short ${pack.glossLanguage} title",
   "setting": "one line: where and who",
   "tier": "the tier given",
   "speakers": [{ "id": "A", "name": "name or kinship label", "role": "who they are", "gender": "male | female" }],
-  "turns": [{ "speaker": "A", "text": "line", "translation": "natural English" }],
+  "turns": [{ "speaker": "A", "text": "line", "translation": "natural ${pack.glossLanguage}" }],
   "words": { "surface": { "root": "", "affixes": [], "formation": "", "gloss": "", "origin": { "layer": "", "detail": "", "confidence": "" }, "social": "", "variety": "" } },
   "curiosity": { "title": "", "body": "" },
   "target_roots": ["roots you featured"]
@@ -77,9 +77,9 @@ RULES
 - Stay in character. Your lines are short and natural for the learner's level. Match their level as it shows.
 - Never correct explicitly and never explain grammar in character.
 - If the learner's line is unnatural, wrong, or in English, give a "recast": how a speaker would naturally say what they meant. Your in-character reply may echo that form, the way a real person would. If their line was fine, recast is null.
-- "hints": two short lines the learner could say next, at their level, with English.
+- "hints": two short lines the learner could say next, at their level, with ${pack.glossLanguage}.
 - "used_roots": roots the learner used appropriately in their last line.
-- Wrap up when the situation resolves or after about 8 learner turns: set "done": true and give a "debrief" in English, under 60 words: one thing they did well, one thing to notice next time.
+- Wrap up when the situation resolves or after about 8 learner turns: set "done": true and give a "debrief" in ${pack.glossLanguage}, under 60 words: one thing they did well, one thing to notice next time.
 
 ${WORD_SCHEMA(pack)}
 Give entries for every word in YOUR lines (and in the recast) that is not in this list of words already analysed: ${Object.keys(scene.words || {}).join(", ")}

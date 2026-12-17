@@ -1,13 +1,13 @@
-import { compose } from "./lang/compose.js";
-import BASE from "./lang/ms/base.js";
-import SG from "./lang/ms/sg/index.js";
+import { loadPack, listPacks } from "./lang/index.js";
 import { PROVIDERS, complete, extractJSON } from "./engine/providers.js";
 import { sceneSystem, sceneUser, joinSystem, wordSystem } from "./engine/prompts.js";
 import { initTeach } from "./teach.js";
 import { initAsk } from "./ask.js";
 
-const PACK = compose(BASE, SG);
+const PACK = await loadPack();
 const SAMPLE = PACK.sample;
+const POLICY = PACK.charter;                       // what the model may do with this language
+const AUTHORED = [PACK.sample, ...(PACK.scenes || [])].filter(Boolean); // scenes written by people, read-only
 
 // ---------- storage ----------
 const NS = `serambi.${PACK.id}`;
@@ -66,17 +66,17 @@ function pickVoice() {
   return (voice = voices.find((x) => /melayu|malay/i.test(x.name)) || null);
 }
 const canSpeak = () => "speechSynthesis" in window && PACK.voice.locales.length > 0;
-function voiceRank(v) { const l = normLang(v.lang); return l.startsWith("ms") ? 0 : l.startsWith("id") ? 1 : 2; }
+function voiceRank(v) { const i = PACK.voice.locales.findIndex((loc) => normLang(v.lang).startsWith(loc.toLowerCase())); return i < 0 ? 99 : i; }
 function voiceOptions() {
   const vs = voiceList().slice().sort((a, b) => voiceRank(a) - voiceRank(b) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
-  return `<option value="">Automatic (best Malay or Indonesian voice)</option>` +
+  return `<option value="">Automatic (best match for ${esc(PACK.baseName)})</option>` +
     vs.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === state.settings.voiceURI ? "selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("");
 }
 function voiceInfo() {
   pickVoice();
   const vs = voiceList(), langs = [...new Set(vs.map((v) => normLang(v.lang).split("-")[0]))].sort().join(", ");
-  if (voice) return `Using: ${esc(voice.name)} (${esc(voice.lang)}). ${voiceRank(voice) === 1 ? "That is an Indonesian voice, the closest your device offers." : ""}`;
-  return `No Malay or Indonesian voice found, so the app can only use your device's default. This browser sees ${vs.length} voice${vs.length === 1 ? "" : "s"}${langs ? ` (languages: ${esc(langs)})` : ""}. Android: set Google as the text-to-speech engine and download Malay there, then close and reopen this app. The browser only sees the default engine's voices. iPhone: Settings › Accessibility › Spoken Content › Voices › Malay.`;
+  if (voice) return `Using: ${esc(voice.name)} (${esc(voice.lang)}). ${normLang(voice.lang).split("-")[0] !== PACK.base ? "That is a different language's voice, the closest your device offers." : ""}`;
+  return `No ${esc(PACK.baseName)} voice found, so the app can only use your device's default. This browser sees ${vs.length} voice${vs.length === 1 ? "" : "s"}${langs ? ` (languages: ${esc(langs)})` : ""}. Android: set Google as the text-to-speech engine and download ${esc(PACK.baseName)} there, then close and reopen this app. The browser only sees the default engine's voices. iPhone: Settings › Accessibility › Spoken Content › Voices › ${esc(PACK.baseName)}.`;
 }
 function refreshVoiceUi() {
   const sel = $("#voicePick"), info = $("#voiceInfo");
@@ -89,7 +89,7 @@ function utter(text, gender) {
   const u = new SpeechSynthesisUtterance(text);
   pickVoice();
   // With no listed voice, ask the engine for a language code it knows. "ms-SG" is not one on Android.
-  u.lang = voice?.lang || (state.settings.fallbackLang || "ms-MY").trim();
+  u.lang = voice?.lang || (state.settings.fallbackLang || PACK.voice.fallback || PACK.voice.locales[0] || "").trim();
   if (voice) u.voice = voice;
   u.rate = Number(state.settings.rate) || 0.9;
   u.pitch = gender === "female" ? 1.2 : 0.9;
@@ -100,7 +100,28 @@ function speak(text, gender) {
   speechSynthesis.cancel();
   speechSynthesis.speak(utter(text, gender));
 }
+// Recorded voices (a speaker's own audio, path relative to the site root) come before synthesis.
+let clip = null;
+function playAudio(src, onend) {
+  try { clip?.pause(); } catch {}
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  clip = new Audio(src);
+  clip.onended = () => onend?.();
+  clip.onerror = () => { toast("That recording could not be played."); onend?.(); };
+  clip.play().catch(() => onend?.());
+}
 function speakSeq(lines, onLine) {
+  if (lines.some((l) => l.audio)) { // mixed or recorded: play one after another
+    let i = 0;
+    const next = () => {
+      if (i >= lines.length) return onLine?.(-1);
+      const l = lines[i], idx = i++; onLine?.(idx);
+      if (l.audio) return playAudio(l.audio, next);
+      if (!canSpeak()) return next();
+      const u = utter(l.text, l.gender); u.onend = next; u.onerror = next; speechSynthesis.speak(u);
+    };
+    return next();
+  }
   if (!canSpeak()) return;
   speechSynthesis.cancel();
   lines.forEach((l, i) => {
@@ -147,6 +168,7 @@ function rootsToReuse() {
 }
 
 async function generateScene() {
+  if (!POLICY.modelWritesLanguage) return toast("This pack's scenes are written by speakers, not by a model.");
   if (!configured()) { toast("Set up a model in Settings first."); return go("settings"); }
   if (state.busy) return;
   const recentTitles = state.scenes.slice(0, 8).map((s) => s.title);
@@ -206,7 +228,7 @@ async function joinStep(userText) {
 }
 
 function saveJoin(scene, j) {
-  if (scene === SAMPLE) return;
+  if (AUTHORED.includes(scene)) return;
   scene.joins ||= [];
   scene.joins.unshift({ roleId: j.roleId, date: today(), turns: j.turns, debrief: j.debrief, words: j.words });
   scene.joins = scene.joins.slice(0, 5);
@@ -236,31 +258,35 @@ function recordWord(ctx, surface, info) {
 }
 
 // ---------- rendering ----------
-const sceneById = (id) => (id === SAMPLE.id ? SAMPLE : state.scenes.find((s) => s.id === id));
-const sceneToShow = () => state.current || state.scenes[0] || SAMPLE;
+const sceneById = (id) => AUTHORED.find((s) => s.id === id) || state.scenes.find((s) => s.id === id);
+const sceneToShow = () => state.current || state.scenes[0] || AUTHORED[0];
 function go(view) { state.view = view; render(); window.scrollTo(0, 0); }
 
 function render() {
   document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === state.view || (state.view === "join" && b.dataset.view === "scene")));
   document.body.classList.toggle("joining", state.view === "join");
+  const askNav = document.querySelector("nav button[data-view=ask]"); if (askNav) askNav.hidden = !POLICY.ask;
+  if (state.view === "ask" && !POLICY.ask) state.view = "scene";
   const views = { scene: renderScene, join: renderJoin, atlas: renderAtlas, history: renderHistory, settings: renderSettings, teach: () => Teach.render(), ask: () => Ask.render() };
   $("#main").innerHTML = (views[state.view] || renderScene)();
   if (state.view === "settings") refreshVoiceUi();
 }
 
-const playBtn = (attrs, label = "Play") => canSpeak() ? `<button class="icon" ${attrs} aria-label="${label}">▶︎</button>` : "";
+const playBtn = (attrs, label = "Play", hasAudio = false) => canSpeak() || hasAudio ? `<button class="icon" ${attrs} aria-label="${label}">▶︎</button>` : "";
 
 function renderScene() {
   const s = sceneToShow();
+  if (!s) return `<h1>${esc(PACK.name)}</h1><p class="sub">This pack has no scenes yet. See docs/PACKS.md for how speakers add them.</p>`;
   const isSample = s === SAMPLE;
   const byId = Object.fromEntries(s.speakers.map((p) => [p.id, p]));
-  const needsToday = configured() && !state.scenes.some((x) => x.date === today());
-  const banner = !configured()
+  const needsToday = POLICY.modelWritesLanguage && configured() && !state.scenes.some((x) => x.date === today());
+  const draft = POLICY.status === "draft" ? `<div class="banner">Draft pack. Speakers have not reviewed this language yet.</div>` : "";
+  const banner = draft + (!POLICY.modelWritesLanguage ? "" : !configured()
     ? `<div class="banner">This is a built-in sample. Set up a model in <a href="#" data-go="settings">Settings</a> and the app will write a new scene each day.</div>`
-    : needsToday ? `<div class="banner">No scene yet today. <button class="link" data-action="new">Write today's scene</button></div>` : "";
+    : needsToday ? `<div class="banner">No scene yet today. <button class="link" data-action="new">Write today's scene</button></div>` : "");
 
   const turns = s.turns.map((t, i) => `<div class="turn ${t.speaker === s.speakers[0]?.id ? "left" : "right"}" data-i="${i}">
-      <div class="who">${esc(byId[t.speaker]?.name || t.speaker)} ${playBtn(`data-say="${i}"`)}</div>
+      <div class="who">${esc(byId[t.speaker]?.name || t.speaker)} ${playBtn(`data-say="${i}"`, "Play", !!t.audio)}</div>
       <div class="line">${wordButtons(t.text, s.words, `s:${i}`)}</div>
       <div class="en ${state.showAllEnglish ? "shown" : ""}">${esc(t.translation)}</div>
     </div>`).join("");
@@ -277,15 +303,15 @@ function renderScene() {
       <p class="setting">${esc(s.setting || "")}</p>
       <p class="cast">${cast}</p>
       <div class="controls">
-        ${canSpeak() ? `<button data-action="playall">▶︎ Play scene</button>` : ""}
-        <button data-action="english">${state.showAllEnglish ? "Hide" : "Show"} English</button>
-        <button data-action="askscene">Ask about this</button>
+        ${canSpeak() || s.turns.some((t) => t.audio) ? `<button data-action="playall">▶︎ Play scene</button>` : ""}
+        <button data-action="english">${state.showAllEnglish ? "Hide" : "Show"} ${esc(PACK.glossLanguage)}</button>
+        ${POLICY.ask ? `<button data-action="askscene">Ask about this</button>` : ""}
       </div>
     </header>
     <div class="turns">${turns}</div>
-    <p class="hint">Tap a word to take it apart. Tap a line's empty space for its English.</p>
+    <p class="hint">Tap a word to take it apart. Tap a line's empty space for its translation.</p>
     ${cur}
-    <section class="joinbox">
+    ${POLICY.modelWritesLanguage ? `<section class="joinbox">
       <h4>Join the scene</h4>
       <p class="sub">Play one of the parts in a new version of this situation.</p>
       <div class="controls">${roles}</div>
@@ -293,7 +319,7 @@ function renderScene() {
     </section>
     <div class="controls bottom">
       <button data-action="new" ${configured() ? "" : "disabled"}>New scene</button>
-    </div>`;
+    </div>` : ""}`;
 }
 
 function renderJoin() {
@@ -361,7 +387,7 @@ function renderAtlas() {
 }
 
 function renderHistory() {
-  const items = [...state.scenes, SAMPLE].map((s) =>
+  const items = [...state.scenes, ...AUTHORED].map((s) =>
     `<li><button class="link" data-open="${esc(s.id)}">${esc(s.title)}</button><div class="sub">${esc(s.date)} · ${esc(s.tier || "")}${s.joins?.length ? ` · joined ${s.joins.length}×` : ""}</div></li>`).join("");
   return `<h1>Past scenes</h1><ul class="history">${items}</ul>`;
 }
@@ -370,7 +396,8 @@ function renderSettings() {
   const st = state.settings, p = PROVIDERS[st.provider];
   const opts = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === st.provider ? "selected" : ""}>${esc(v.label)}</option>`).join("");
   return `<h1>Settings</h1>
-    <p class="sub">Language: ${esc(PACK.name)} (Malay base with a ${esc(PACK.shortName)} layer)</p>
+    <p class="sub">Language: ${esc(PACK.name)} (${esc(PACK.baseName)} base with a ${esc(PACK.shortName)} layer)</p>
+    ${listPacks().length > 1 ? `<label>Language pack <select id="packPick">${listPacks().map((p) => `<option value="${esc(p.id)}" ${p.id === `${PACK.base}-${PACK.variety}` ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></label>` : ""}
     <label>Model provider <select id="provider">${opts}</select></label>
     <label>Server URL <input id="baseUrl" value="${esc(st.baseUrl)}"></label>
     <label>API key ${p.needsKey ? "" : "(optional)"}
@@ -386,9 +413,14 @@ function renderSettings() {
     <label class="check"><input type="checkbox" id="autoplay" ${st.autoplay ? "checked" : ""}> Speak replies aloud when joining a scene</label>
     ${canSpeak() ? `<label>Voice <select id="voicePick">${voiceOptions()}</select></label>` : ""}
     <p class="sub" id="voiceInfo">${voiceInfo()}</p>
-    <label>Language code if no voice is listed <input id="fallbackLang" value="${esc(st.fallbackLang || "ms-MY")}" autocapitalize="off"></label>
-    <p class="sub">Used when the browser lists no Malay voice. The phone's own text-to-speech then picks a voice for this code. Try ms-MY, then id-ID.</p>
+    <label>Language code if no voice is listed <input id="fallbackLang" value="${esc(st.fallbackLang || PACK.voice.fallback || PACK.voice.locales[0] || "")}" autocapitalize="off"></label>
+    <p class="sub">Used when the browser lists no Malay voice. The phone's own text-to-speech then picks a voice for this code. Try the language's usual code, then a close relative's.</p>
     <div class="controls"><button data-action="saveSettings">Save</button>${canSpeak() ? `<button data-action="testVoice">Test voice</button>` : ""}</div>
+    <hr>
+    <h4>About this language pack</h4>
+    <p class="sub">${esc(PACK.name)}. Status: <b>${esc(POLICY.status)}</b>.${POLICY.authors?.length ? ` Written by ${esc(POLICY.authors.join(", "))}.` : ""}${POLICY.review ? ` Reviewed by: ${esc(POLICY.review)}.` : ""}${POLICY.orthography ? ` Orthography: ${esc(POLICY.orthography)}.` : ""}</p>
+    ${POLICY.sharing ? `<p class="sub">Sharing: ${esc(POLICY.sharing)}</p>` : ""}${POLICY.notes ? `<p class="sub">${esc(POLICY.notes)}</p>` : ""}
+    <p class="sub">The model ${POLICY.modelWritesLanguage ? "writes scenes and plays the other parts" : "does not write or speak this language"}; it ${POLICY.modelAnalyses ? "analyses words nobody has analysed" : "does not analyse words"}; the Ask chat is ${POLICY.ask ? "on" : "off"}.</p>
     <hr>
     <h4>Your data</h4>
     <p class="sub">${state.scenes.length} scenes, ${Object.keys(state.atlas).length} roots, all on this device.</p>
@@ -398,7 +430,7 @@ function renderSettings() {
       <button class="danger" data-action="reset">Clear all</button>
     </div>
     <input type="file" id="importFile" accept="application/json" hidden>
-    <p class="sub">Serambi v1.8</p>`;
+    <p class="sub">Serambi v1.9</p>`;
 }
 
 // ---------- word sheet ----------
@@ -421,7 +453,8 @@ function openSheetFromRef(ref, surface, sentence) {
 // A word tapped inside an Ask answer: use any analysis we already hold, otherwise ask the model once and keep it.
 async function openAskWord(surface, sentence) {
   const key = norm(surface);
-  let info = sceneToShow()?.words?.[key] || [...state.scenes, SAMPLE].map((s) => s.words?.[key]).find(Boolean) || state.askWords[key];
+  let info = sceneToShow()?.words?.[key] || [...state.scenes, ...AUTHORED].map((s) => s.words?.[key]).find(Boolean) || state.askWords[key];
+  if (!info && !POLICY.modelAnalyses) return openSheet(null, surface, { text: sentence });
   if (!info) {
     if (!configured()) { toast("Set up a model in Settings first."); return go("settings"); }
     if (state.busy) return;
@@ -440,7 +473,7 @@ let lastSheet = null;
 function openSheet(info, surface, ctx) {
   const sheet = $("#sheet");
   if (!info) {
-    sheet.innerHTML = `<div class="sheet-body"><h2>${esc(surface)}</h2><p class="sub">No analysis came back for this word.</p></div>`;
+    sheet.innerHTML = `<div class="sheet-body"><h2>${esc(surface)}</h2><p class="sub">There is no analysis for this word yet.</p></div>`;
   } else {
     recordWord(ctx, surface, info);
     const o = info.origin || {};
@@ -460,7 +493,7 @@ function openSheet(info, surface, ctx) {
       ${info.social ? `<section><h4>What it signals</h4><p>${esc(info.social)}</p></section>` : ""}
       ${info.variety ? `<section class="variety"><h4>In ${esc(PACK.shortName)}</h4><p>${esc(info.variety)}</p></section>` : ""}
       <p class="sub">In your Root Atlas under <b>${esc(info.root || surface)}</b>.</p>
-      <div class="controls"><button type="button" data-action="askword">Ask about this word</button></div>
+      ${POLICY.ask ? `<div class="controls"><button type="button" data-action="askword">Ask about this word</button></div>` : ""}
     </div>`;
     lastSheet = { surface, info, ctx };
   }
@@ -532,6 +565,7 @@ document.addEventListener("click", (ev) => {
   if (t.dataset.say !== undefined) {
     const s = sceneToShow(), i = Number(t.dataset.say), turn = s.turns[i];
     highlightTurn(i);
+    if (turn.audio) return playAudio(turn.audio);
     return speak(turn.text, s.speakers.find((p) => p.id === turn.speaker)?.gender);
   }
   if (t.dataset.speak) return speak(t.dataset.speak, t.dataset.gender);
@@ -540,7 +574,7 @@ document.addEventListener("click", (ev) => {
   if (t.dataset.join) return startJoin(sceneToShow(), t.dataset.join);
   if (t.dataset.hint !== undefined) { const box = $("#say"); box.value = state.join.hints[Number(t.dataset.hint)].text; box.focus(); return; }
   switch (t.dataset.action) {
-    case "playall": { const s = sceneToShow(); const g = Object.fromEntries(s.speakers.map((p) => [p.id, p.gender])); return speakSeq(s.turns.map((x) => ({ text: x.text, gender: g[x.speaker] })), highlightTurn); }
+    case "playall": { const s = sceneToShow(); const g = Object.fromEntries(s.speakers.map((p) => [p.id, p.gender])); return speakSeq(s.turns.map((x) => ({ text: x.text, gender: g[x.speaker], audio: x.audio })), highlightTurn); }
     case "askword": {
       if (!lastSheet) return;
       const { surface, info, ctx } = lastSheet, o = info.origin || {};
@@ -549,7 +583,7 @@ document.addEventListener("click", (ev) => {
         label: surface,
         line: ctx?.text || "",
         placeholder: `Ask about ${surface}…`,
-        starters: [`How is ${surface} built?`, `Where does ${surface} come from?`, `How do people use ${surface} in Singapore?`, `What other words share its root?`],
+        starters: [`How is ${surface} built?`, `Where does ${surface} come from?`, `How do people use ${surface} in ${PACK.shortName}?`, `What other words share its root?`],
         text: `The word "${surface}" from the line "${ctx?.text || ""}" (${ctx?.translation || ""}), scene "${ctx?.scene || ""}".\nThe app's own analysis, which may be wrong: root ${info.root}; affixes ${(info.affixes || []).join(" ") || "none"}; gloss ${info.gloss}; origin ${o.layer || "Unknown"}, ${o.detail || ""} (${o.confidence || "?"} confidence); ${info.social || ""}`,
       });
     }
@@ -563,7 +597,7 @@ document.addEventListener("click", (ev) => {
       const prov = $("#provider").value;
       state.settings = { ...state.settings, provider: prov, baseUrl: $("#baseUrl").value.trim() || PROVIDERS[prov].defaults.baseUrl,
         apiKey: $("#apiKey").value.trim(), model: $("#model").value.trim() || PROVIDERS[prov].defaults.model,
-        rate: Number($("#rate").value), autoplay: $("#autoplay").checked, voiceURI: $("#voicePick")?.value || "", fallbackLang: $("#fallbackLang").value.trim() || "ms-MY" };
+        rate: Number($("#rate").value), autoplay: $("#autoplay").checked, voiceURI: $("#voicePick")?.value || "", fallbackLang: $("#fallbackLang")?.value.trim() || "" };
       save(KEY.settings, state.settings); toast("Saved.");
       if (configured() && !state.scenes.length) { state.current = null; generateScene(); }
       return;
@@ -575,9 +609,9 @@ document.addEventListener("click", (ev) => {
     case "listModels": return listModels();
     case "testVoice": {
       state.settings.voiceURI = $("#voicePick")?.value || "";
-      state.settings.fallbackLang = $("#fallbackLang")?.value.trim() || "ms-MY";
+      state.settings.fallbackLang = $("#fallbackLang")?.value.trim() || "";
       speak(PACK.voice.test); refreshVoiceUi();
-      return toast(voice ? `Speaking with ${voice.name} (${voice.lang}).` : `No Malay voice listed. Asking the phone for ${state.settings.fallbackLang}.`, 5000);
+      return toast(voice ? `Speaking with ${voice.name} (${voice.lang}).` : `No ${PACK.baseName} voice listed. Asking the phone for ${state.settings.fallbackLang || PACK.voice.fallback}.`, 5000);
     }
     case "export": return exportData();
     case "import": return $("#importFile").click();
@@ -598,6 +632,7 @@ document.addEventListener("submit", (ev) => {
 });
 document.addEventListener("change", (ev) => {
   if (ev.target.id === "importFile" && ev.target.files[0]) importData(ev.target.files[0]);
+  if (ev.target.id === "packPick") { try { localStorage.setItem("serambi.pack", ev.target.value); } catch {} location.reload(); return; }
   if (ev.target.id === "voicePick") {
     state.settings.voiceURI = ev.target.value; save(KEY.settings, state.settings);
     speak(PACK.voice.test); $("#voiceInfo").innerHTML = voiceInfo(); return;
@@ -630,7 +665,7 @@ const Teach = initTeach({
   rerender: () => { if (state.view === "teach") render(); },
 });
 const Ask = initAsk({ PACK, esc, toast, canSpeak, configured, complete, getSettings: () => state.settings, rerender: () => { if (state.view === "ask") render(); }, go });
-Ask.setAttachable(() => (state.scenes.length || state.current ? sceneContext() : null));
+Ask.setAttachable(() => (state.scenes.length || state.current || AUTHORED.length ? sceneContext() : null));
 render();
-if (configured() && state.view === "scene" && !state.scenes.some((x) => x.date === today())) generateScene();
+if (POLICY.modelWritesLanguage && configured() && state.view === "scene" && !state.scenes.some((x) => x.date === today())) generateScene();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});

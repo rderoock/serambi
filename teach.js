@@ -189,7 +189,7 @@ export function initTeach(ctx) {
         <label>Situation <select name="situation">${sit}<option value="__custom">Something else…</option></select></label>
         <label id="t-custom" hidden>Describe the situation <input name="custom" autocomplete="off"></label>
         <label>Mode <select name="mode">${modes}</select></label>
-        <p class="sub">Ask: the model only asks how things are said. Attempt with gloss: it tries and shows what it means. Attempt: it tries; the English is hidden unless you tap.</p>
+        <p class="sub">Ask: the model only asks how things are said. Attempt with gloss: it tries and shows what it means. Attempt: it tries; the translation is hidden unless you tap.</p>
         <label>Facilitator (optional) <input name="facilitator" autocomplete="off"></label>
         <div class="controls"><button type="submit">Start</button><button type="button" data-t="home">Cancel</button></div>
       </form>`;
@@ -218,7 +218,7 @@ export function initTeach(ctx) {
     const history = T.turns.slice(-4).map((t) => `<li><span class="sub">${esc(t.verdict)}</span> ${esc(t.model_attempt)}${t.correction_text ? `<div class="corr">→ ${esc(t.correction_text)}</div>` : ""}</li>`).join("");
     const attempt = T.busy ? `<div class="attempt"><div class="spinner"></div></div>`
       : c ? `<div class="attempt"><div class="big">${esc(c.attempt)}</div>
-          ${s.mode !== "ask" && c.gloss ? (T.showGloss ? `<div class="sub">${esc(c.gloss)}</div>` : `<button class="link" data-t="showGloss">Show English</button>`) : ""}
+          ${s.mode !== "ask" && c.gloss ? (T.showGloss ? `<div class="sub">${esc(c.gloss)}</div>` : `<button class="link" data-t="showGloss">Show ${esc(PACK.glossLanguage)}</button>`) : ""}
           ${s.mode !== "ask" && ctx.canSpeak() ? `<button class="icon" data-speak="${esc(c.attempt)}">▶︎ Hear it</button>` : ""}
           ${c.used?.length ? `<div class="sub">Applied ${c.used.length} earlier correction${c.used.length > 1 ? "s" : ""}</div>` : ""}
         </div>`

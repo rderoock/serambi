@@ -5,7 +5,7 @@ export default {
   id: "ms",
   name: "Malay",
   originLayers: ["Austronesian", "Sanskrit", "Arabic", "Persian", "Tamil", "Portuguese", "Dutch", "Hokkien", "Cantonese", "English", "Other", "Unknown"],
-  voice: { locales: ["ms-MY", "ms", "id-ID", "id"], test: "Selamat pagi, apa khabar?" },
+  voice: { locales: ["ms-MY", "ms", "id-ID", "id"], fallback: "ms-MY", test: "Selamat pagi, apa khabar?" },
   learner: "An English-speaking academic, early beginner (basic vocabulary and simple sentences). He wants to understand the language itself: roots, affixes, where words come from, and what grammatical and social choices mean.",
   languageNotes: `MALAY, ACROSS VARIETIES
 - Words are built from roots with prefixes, suffixes, circumfixes and reduplication (ber-, meN-, di-, ter-, pe(N)-, ke-...-an, pe(N)-...-an, -kan, -i, -an).

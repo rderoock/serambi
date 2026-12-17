@@ -9,6 +9,7 @@ export function compose(base, variety) {
     id: `${base.id}-${variety.id}`,
     base: base.id,
     variety: variety.id,
+    baseName: base.name,
     name: variety.name,
     shortName: variety.shortName || variety.name,
     endonym: variety.endonym,
@@ -20,5 +21,12 @@ export function compose(base, variety) {
     styleGuide: [base.languageNotes, variety.styleGuide].filter(Boolean).join("\n\n"),
     ladder: variety.ladder || base.ladder,
     sample: variety.sample || base.sample,
+    scenes: variety.scenes || base.scenes || [],          // scenes written by speakers
+    glossLanguage: variety.glossLanguage || base.glossLanguage || "English",  // the language glosses and translations are written in
+    askStarters: variety.askStarters || base.askStarters || [],
+    // The charter: what the model may do with this language, and who stands behind the pack.
+    // Defaults are the permissive ones for a language models already handle. A pack for a language they
+    // do not (see lang/_template) turns these off.
+    charter: { status: "unreviewed", modelWritesLanguage: true, modelAnalyses: true, ask: true, authors: [], review: "", orthography: "", sharing: "", notes: "", ...(base.charter || {}), ...(variety.charter || {}) },
   };
 }

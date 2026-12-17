@@ -44,7 +44,7 @@ The app is built so that both the language and the model can be swapped, with co
 
 ### Adding a language
 
-For a new variety of Malay, copy `lang/ms/sg/` and rewrite the style guide, contrast, ladder and sample. For a new language, add a base (`lang/<id>/base.js`) and at least one variety. Point the imports at the top of `app.js` to them. For languages that commercial models handle poorly, the scene prompt and word schema are the contract a community model would need to meet.
+Copy `lang/_template/`, fill it in, register it in `lang/index.js` and check it with `node local/check-pack.mjs <id>`. The template is for languages that models handle poorly: its charter turns the model off, scenes and analyses come from speakers, and recordings replace synthetic voices. See [docs/PACKS.md](docs/PACKS.md).
 
 ## Known limits
 
@@ -57,15 +57,15 @@ For a new variety of Malay, copy `lang/ms/sg/` and rewrite the style guide, cont
 
 ## Plan
 
-Done: scenes, join-a-scene, Root Atlas, Ask, per-variety layers, Teach mode with recording and export, a relay for remote pilots, and local serving with a model checker.
+Done: scenes, join-a-scene, Root Atlas, Ask, per-variety layers, Teach mode with recording and export, a relay for remote pilots, local serving with a model checker, and a language-pack template with a charter and a pack checker.
 
 Next, in this order:
 
 1. Run the pilot with Singapore Malay speakers, in person and remote ([docs/PILOT.md](docs/PILOT.md)), and use what it shows to fix the session design and the record format.
 2. Run the app against a local model on a laptop and compare it with the Claude API using `local/check-model.mjs`. This shows how far a small model gets before a community adds anything.
-3. Make adding a language a one-file job: a pack template and a short how-to, so a partner can fill in a variety layer without reading the code.
-4. Let speakers author scenes and recordings, so that for a language models barely know, the scenes come from the community and the model is not the authority.
+3. Try the template with a partner: fill in a real pack with speakers and see what the template gets wrong.
+4. Let speakers author scenes and recordings inside the app, so they do not have to edit files. The pack format already carries recorded lines.
 5. Ground etymologies in a source the community trusts (Wiktionary for Malay; a community dictionary or Aprende's documentation elsewhere) instead of the model's memory.
 6. Local HTTPS for phones, sync to a community machine, and the training step in Aprende. These depend on Sala's networking and on decisions that belong to the communities involved.
 
-Smaller items: a daily notification, and a pack switcher once there is a second pack.
+Smaller item: a daily notification.
