@@ -1,6 +1,6 @@
 import { loadPack, listPacks } from "./lang/index.js";
 import { PROVIDERS, complete, extractJSON } from "./engine/providers.js";
-import { BROWSER_MODELS, webgpuStatus, ensureEngine, removeModel } from "./engine/browser-model.js";
+import { BROWSER_MODELS, webgpuStatus, ensureEngine, removeModel, modelSource } from "./engine/browser-model.js";
 import { sceneSystem, sceneUser, joinSystem, wordSystem } from "./engine/prompts.js";
 import { initTeach } from "./teach.js";
 import { initAsk } from "./ask.js";
@@ -152,9 +152,9 @@ function tokenize(text) {
   if (last < text.length) parts.push({ t: text.slice(last) });
   return parts;
 }
-function wordButtons(text, words, ref) {
+function wordButtons(text, words, ref, allTappable = false) {
   return tokenize(text).map((p) => p.w
-    ? `<button class="w ${words[norm(p.w)] ? "" : "na"}" data-ref="${ref}" data-w="${esc(p.w)}">${esc(p.w)}</button>`
+    ? `<button class="w ${allTappable || words[norm(p.w)] ? "" : "na"}" data-ref="${ref}" data-w="${esc(p.w)}">${esc(p.w)}</button>`
     : esc(p.t)).join("");
 }
 const normWords = (obj) => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => [norm(k), v]));
@@ -177,14 +177,15 @@ function rootsToReuse() {
 async function writeScene(lv, onProgress) {
   const recentTitles = state.scenes.slice(0, 8).map((s) => s.title);
   const { tier, situation } = pickSituation(lv);
+  const lite = state.settings.provider === "browser";  // small on-device model: scene now, words on tap
   const text = await complete(state.settings, {
-    system: sceneSystem(PACK), maxTokens: 12000, onProgress,
+    system: sceneSystem(PACK, { lite }), maxTokens: lite ? 2000 : 12000, onProgress,
     messages: [{ role: "user", content: sceneUser({ tier, situation, level: lv, reuseRoots: rootsToReuse(), recentTitles }) }],
   });
   const scene = extractJSON(text);
   if (!Array.isArray(scene.turns) || !scene.turns.length) throw new Error("Scene has no turns.");
   scene.speakers ||= []; scene.words = normWords(scene.words);
-  return Object.assign(scene, { id: `s-${Date.now()}`, situation, level: lv.n, lang: PACK.id, joins: [] });
+  return Object.assign(scene, { id: `s-${Date.now()}`, situation, level: lv.n, lang: PACK.id, joins: [], ...(lite ? { lite: true } : {}) });
 }
 
 // Writes the next scene in the background, quietly. Errors wait until the learner asks for it.
@@ -336,7 +337,7 @@ function renderScene() {
 
   const turns = s.turns.map((t, i) => `<div class="turn ${t.speaker === s.speakers[0]?.id ? "left" : "right"}" data-i="${i}">
       <div class="who">${esc(byId[t.speaker]?.name || t.speaker)} ${playBtn(`data-say="${i}"`, "Play", !!t.audio)}</div>
-      <div class="line">${wordButtons(t.text, s.words, `s:${i}`)}</div>
+      <div class="line">${wordButtons(t.text, s.words, `s:${i}`, s.lite && POLICY.modelAnalyses)}</div>
       <div class="en ${state.showAllEnglish ? "shown" : ""}">${esc(t.translation)}</div>
     </div>`).join("");
 
@@ -488,7 +489,9 @@ function openSheetFromRef(ref, surface, sentence) {
     const line = kind === "r" ? t.recast : t;
     ctx = { text: line.text, translation: line.translation, scene: `${s.title} (joined)` };
   }
-  openSheet(words[norm(surface)], surface, ctx);
+  const info = words[norm(surface)] || state.askWords[norm(surface)];
+  if (!info && POLICY.modelAnalyses && configured()) return openAskWord(surface, ctx.text);
+  openSheet(info, surface, ctx);
 }
 
 // A word tapped inside an Ask answer: use any analysis we already hold, otherwise ask the model once and keep it.
@@ -563,7 +566,7 @@ function browserBlock(st) {
   return `<input type="hidden" id="baseUrl" value=""><input type="hidden" id="apiKey" value="">
     <p class="sub" id="gpuInfo">Checking whether this browser can run a model…</p>
     <label>Model <select id="model">${opts}</select></label>
-    <p class="sub">${esc(BROWSER_MODELS.find((m) => m.id === st.model)?.note || "")} It downloads once, from Hugging Face (the model) and GitHub (its runtime). After that it works with no connection, and nothing you type or record leaves this device.</p>
+    <p class="sub">${esc(BROWSER_MODELS.find((m) => m.id === st.model)?.note || "")} <span id="srcInfo">It downloads once, from Hugging Face (the model) and GitHub (its runtime).</span> After that it works with no connection, and nothing you type or record leaves this device.</p>
     <div class="controls">
       ${ready ? `<span class="sub">Ready on this device.</span><button type="button" data-action="removeModel">Remove from this device</button>`
               : `<button type="button" data-action="downloadModel">Download and start</button>`}
@@ -574,6 +577,8 @@ async function refreshGpuInfo() {
   const el = $("#gpuInfo"); if (!el) return;
   const g = await webgpuStatus();
   el.textContent = g.ok ? "This browser can run a model on this device." : g.why;
+  const src = $("#srcInfo");
+  if (src && (await modelSource(state.settings.model)) === "community") src.textContent = "It downloads once, from the community server this page comes from.";
 }
 async function downloadModel() {
   const model = $("#model").value, bar = $("#dlProg"), txt = $("#dlText");

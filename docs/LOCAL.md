@@ -49,3 +49,14 @@ Caution: with `--lan`, anyone on that network can reach the model through `/llm/
 
 - Sync between devices and a community machine, and the training step in Aprende.
 - A model any community has trained. The local model here is a general one, which is why recordings of a community's language should still not be used with it until the community has decided how they may be used.
+
+## Serving the in-browser model from a community server
+
+The default model in Settings, **On this device**, runs inside each phone's browser. Normally each phone downloads it from Hugging Face and GitHub. On a community server, copy the models once so phones download them over the room's Wi-Fi instead:
+
+```
+node local/fetch-models.mjs          # with internet, once; about 3.5 GB for both models
+python3 local/serve.py --lan --cert cert.pem --key key.pem
+```
+
+The files land in `models/` (not committed). When the page comes from this server, Settings says the model downloads from the community server, and no phone contacts an outside host. Phones still need WebGPU (recent Chrome, Edge or Safari); for those without it, choose **Community or local server** and the `/llm/` proxy above.

@@ -187,7 +187,7 @@ export function initTeach(ctx) {
       <div class="controls"><button data-t="setup" ${T.speakers.length && ctx.configured() ? "" : "disabled"}>New session</button></div>
       <h4>Sessions</h4>${sessions ? `<ul class="history">${sessions}</ul>` : `<p class="empty">None yet.</p>`}
       <div class="controls"><button data-t="exportAll">Export everything</button><button data-t="exportJSONL">Export records (JSONL)</button></div>
-      <p class="sub">"Export everything" includes audio and is what remote participants send back. The JSONL file is text only, for training scripts.</p>`;
+      <p class="sub">"Export everything" includes audio and is what remote participants send back. The JSONL file is text only. To train on the recordings, Aprende reads "Export everything" files (scripts/serambi_drive.py).</p>`;
   }
 
   function renderSetup() {

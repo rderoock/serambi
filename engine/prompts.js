@@ -11,7 +11,9 @@ Keys are lowercased surface forms exactly as they appear in the text, punctuatio
 - variety: one short line ONLY if this form, meaning, or usage is particular to ${pack.name} or differs from ${pack.contrastWith || "other varieties"}; otherwise "". Do not invent differences.
 Keep every field terse.`;
 
-export function sceneSystem(pack) {
+// lite: for small on-device models. The scene only; words are analysed one at a time when the learner taps them.
+export function sceneSystem(pack, { lite = false } = {}) {
+  if (lite) return sceneSystemLite(pack);
   return `You write short spoken conversation scenes in ${pack.name} for one adult learner and analyse every word in them.
 
 THE LEARNER
@@ -41,6 +43,29 @@ Return ONLY a JSON object, no markdown fences, no commentary:
   "words": { "surface": { "root": "", "affixes": [], "formation": "", "gloss": "", "origin": { "layer": "", "detail": "", "confidence": "" }, "social": "", "variety": "" } },
   "curiosity": { "title": "", "body": "" },
   "target_roots": ["roots you featured"]
+}`;
+}
+
+function sceneSystemLite(pack) {
+  return `You write short spoken conversation scenes in ${pack.name} for one adult learner.
+
+THE LEARNER
+${pack.learner} Never write drills or quizzes.
+
+${pack.styleGuide}
+
+SCENE RULES
+- Two or three speakers. Real speech, not textbook dialogue.
+- One small situation with a natural arc.
+
+OUTPUT
+Return ONLY a JSON object, no markdown fences, no commentary:
+{
+  "title": "short ${pack.glossLanguage} title",
+  "setting": "one line: where and who",
+  "tier": "the tier given",
+  "speakers": [{ "id": "A", "name": "name or kinship label", "role": "who they are", "gender": "male | female" }],
+  "turns": [{ "speaker": "A", "text": "line", "translation": "natural ${pack.glossLanguage}" }]
 }`;
 }
 
