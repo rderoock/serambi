@@ -1,5 +1,6 @@
 import { loadPack, listPacks } from "./lang/index.js";
 import { PROVIDERS, complete, extractJSON } from "./engine/providers.js";
+import { BROWSER_MODELS, webgpuStatus, ensureEngine, removeModel } from "./engine/browser-model.js";
 import { sceneSystem, sceneUser, joinSystem, wordSystem } from "./engine/prompts.js";
 import { initTeach } from "./teach.js";
 import { initAsk } from "./ask.js";
@@ -24,7 +25,7 @@ for (const k of ["scenes", "atlas"]) {
   if (old && !localStorage.getItem(KEY[k])) { localStorage.setItem(KEY[k], old); localStorage.removeItem(`serambi.${k}`); }
 }
 
-const DEFAULT_SETTINGS = { provider: "anthropic", ...PROVIDERS.anthropic.defaults, apiKey: "", rate: 0.9, autoplay: true, level: 1 };
+const DEFAULT_SETTINGS = { provider: "browser", ...PROVIDERS.browser.defaults, apiKey: "", rate: 0.9, autoplay: true, level: 1 };
 const state = {
   settings: { ...DEFAULT_SETTINGS, ...load(KEY.settings, {}) },
   scenes: load(KEY.scenes, []),   // newest first
@@ -48,7 +49,7 @@ const state = {
     state.view = q.get("view") || "teach";
   }
 }
-const configured = () => !PROVIDERS[state.settings.provider]?.needsKey || !!state.settings.apiKey;
+const configured = () => { const p = PROVIDERS[state.settings.provider]; return p?.ready ? p.ready(state.settings) : (!p?.needsKey || !!state.settings.apiKey); };
 
 const today = () => new Date().toLocaleDateString("en-CA");
 const $ = (sel) => document.querySelector(sel);
@@ -173,11 +174,11 @@ function rootsToReuse() {
 }
 
 // Writes one scene at the given level and returns it. Stores nothing.
-async function writeScene(lv) {
+async function writeScene(lv, onProgress) {
   const recentTitles = state.scenes.slice(0, 8).map((s) => s.title);
   const { tier, situation } = pickSituation(lv);
   const text = await complete(state.settings, {
-    system: sceneSystem(PACK), maxTokens: 12000,
+    system: sceneSystem(PACK), maxTokens: 12000, onProgress,
     messages: [{ role: "user", content: sceneUser({ tier, situation, level: lv, reuseRoots: rootsToReuse(), recentTitles }) }],
   });
   const scene = extractJSON(text);
@@ -207,7 +208,7 @@ async function generateScene() {
   try {
     let scene = state.next && state.next.level === lv.n ? state.next : null;
     if (!scene && state.prefetching) { setLoading(`Finishing the next scene…`); scene = await state.prefetching; if (scene?.level !== lv.n) scene = null; }
-    if (!scene) { setLoading(`Writing a level ${lv.n} scene…`); scene = await writeScene(lv); }
+    if (!scene) { setLoading(`Writing a level ${lv.n} scene…`); scene = await writeScene(lv, (r) => setLoading(`Starting the model on this device… ${Math.round((r.progress || 0) * 100)}%`)); setLoading(`Writing a level ${lv.n} scene…`); }
     state.next = null; localStorage.removeItem(KEY.next);
     scene.date = today();
     state.scenes.unshift(scene);
@@ -310,7 +311,7 @@ function render() {
   if (state.view === "ask" && !POLICY.ask) state.view = "scene";
   const views = { scene: renderScene, join: renderJoin, atlas: renderAtlas, history: renderHistory, settings: renderSettings, teach: () => Teach.render(), ask: () => Ask.render() };
   $("#main").innerHTML = (views[state.view] || renderScene)();
-  if (state.view === "settings") refreshVoiceUi();
+  if (state.view === "settings") { refreshVoiceUi(); refreshGpuInfo(); }
 }
 
 const playBtn = (attrs, label = "Play", hasAudio = false) => canSpeak() || hasAudio ? `<button class="icon" ${attrs} aria-label="${label}">▶︎</button>` : "";
@@ -448,16 +449,7 @@ function renderSettings() {
     <p class="sub">Language: ${esc(PACK.name)} (${esc(PACK.baseName)} base with a ${esc(PACK.shortName)} layer)</p>
     ${listPacks().length > 1 ? `<label>Language pack <select id="packPick">${listPacks().map((p) => `<option value="${esc(p.id)}" ${p.id === `${PACK.base}-${PACK.variety}` ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></label>` : ""}
     <label>Model provider <select id="provider">${opts}</select></label>
-    <label>Server URL <input id="baseUrl" value="${esc(st.baseUrl)}"></label>
-    <label>API key ${p.needsKey ? "" : "(optional)"}
-      <input type="password" id="apiKey" value="${esc(st.apiKey)}" placeholder="${p.needsKey ? "sk-ant-…" : "leave blank for a local server"}" autocomplete="off"></label>
-    <p class="sub">${st.provider === "anthropic" ? "Stored only on this device and sent only to the server above. A scene costs a few cents." : "Any OpenAI-compatible server: llama.cpp, Ollama, LM Studio. The server must allow requests from this page (CORS)."}</p>
-    <label>Model <input id="model" value="${esc(st.model)}"></label>
-    <div class="controls">
-      <button type="button" data-action="listModels">List models on this server</button>
-      ${/\.github\.io$/.test(location.hostname) ? "" : `<button type="button" data-action="useLocal">Use the local model behind this page</button>`}
-    </div>
-    <div id="modelList"></div>
+    ${st.provider === "browser" ? browserBlock(st) : serverBlock(st, p)}
     <label>Speech rate <span id="rateVal">${st.rate}</span><input type="range" id="rate" min="0.5" max="1.2" step="0.05" value="${st.rate}"></label>
     <label class="check"><input type="checkbox" id="autoplay" ${st.autoplay ? "checked" : ""}> Speak replies aloud when joining a scene</label>
     ${canSpeak() ? `<label>Voice <select id="voicePick">${voiceOptions()}</select></label>` : ""}
@@ -552,6 +544,50 @@ function openSheet(info, surface, ctx) {
 function closeSheet() { $("#sheet").classList.remove("open"); $("#scrim").classList.remove("open"); }
 
 // ---------- local / OpenAI-compatible model list ----------
+function serverBlock(st, p) {
+  return `<label>Server URL <input id="baseUrl" value="${esc(st.baseUrl)}"></label>
+    <label>API key ${p.needsKey ? "" : "(optional)"}
+      <input type="password" id="apiKey" value="${esc(st.apiKey)}" placeholder="${p.needsKey ? "sk-ant-…" : "leave blank for a local server"}" autocomplete="off"></label>
+    <p class="sub">${st.provider === "anthropic" ? "Stored only on this device and sent only to the server above. A scene costs a few cents." : "Any OpenAI-compatible server: llama.cpp, Ollama, LM Studio. The server must allow requests from this page (CORS)."}</p>
+    <label>Model <input id="model" value="${esc(st.model)}"></label>
+    <div class="controls">
+      <button type="button" data-action="listModels">List models on this server</button>
+      ${/\.github\.io$/.test(location.hostname) ? "" : `<button type="button" data-action="useLocal">Use the local model behind this page</button>`}
+    </div>
+    <div id="modelList"></div>
+`;
+}
+function browserBlock(st) {
+  const ready = st.browserReady && st.browserReady === st.model;
+  const opts = BROWSER_MODELS.map((m) => `<option value="${m.id}" ${m.id === st.model ? "selected" : ""}>${esc(m.label)}, ${esc(m.size)}</option>`).join("");
+  return `<input type="hidden" id="baseUrl" value=""><input type="hidden" id="apiKey" value="">
+    <p class="sub" id="gpuInfo">Checking whether this browser can run a model…</p>
+    <label>Model <select id="model">${opts}</select></label>
+    <p class="sub">${esc(BROWSER_MODELS.find((m) => m.id === st.model)?.note || "")} It downloads once, from Hugging Face (the model) and GitHub (its runtime). After that it works with no connection, and nothing you type or record leaves this device.</p>
+    <div class="controls">
+      ${ready ? `<span class="sub">Ready on this device.</span><button type="button" data-action="removeModel">Remove from this device</button>`
+              : `<button type="button" data-action="downloadModel">Download and start</button>`}
+    </div>
+    <progress id="dlProg" max="1" value="0" hidden></progress><p class="sub" id="dlText"></p>`;
+}
+async function refreshGpuInfo() {
+  const el = $("#gpuInfo"); if (!el) return;
+  const g = await webgpuStatus();
+  el.textContent = g.ok ? "This browser can run a model on this device." : g.why;
+}
+async function downloadModel() {
+  const model = $("#model").value, bar = $("#dlProg"), txt = $("#dlText");
+  const g = await webgpuStatus(); if (!g.ok) return toast(g.why, 8000);
+  bar.hidden = false; txt.textContent = "Starting…";
+  try {
+    await ensureEngine(model, (r) => { bar.value = r.progress || 0; txt.textContent = r.text || ""; });
+    state.settings = { ...state.settings, provider: "browser", model, baseUrl: "", apiKey: "", browserReady: model };
+    save(KEY.settings, state.settings); toast("The model is ready on this device.");
+    render();
+    if (!state.scenes.length) { state.current = null; generateScene(); } else prefetch();
+  } catch (e) { console.error(e); bar.hidden = true; txt.textContent = `Couldn't load it: ${e.message}`; }
+}
+
 async function listModels() {
   const base = ($("#baseUrl").value.trim() || "").replace(/\/$/, ""), key = $("#apiKey").value.trim();
   const box = $("#modelList");
@@ -659,6 +695,12 @@ document.addEventListener("click", (ev) => {
       return listModels();
     }
     case "listModels": return listModels();
+    case "downloadModel": return downloadModel();
+    case "removeModel":
+      return removeModel(state.settings.model).catch((e) => toast(e.message)).then(() => {
+        state.settings = { ...state.settings, browserReady: "" }; save(KEY.settings, state.settings);
+        toast("Removed from this device."); render();
+      });
     case "testVoice": {
       state.settings.voiceURI = $("#voicePick")?.value || "";
       state.settings.fallbackLang = $("#fallbackLang")?.value.trim() || "";
@@ -690,9 +732,11 @@ document.addEventListener("change", (ev) => {
     speak(PACK.voice.test); $("#voiceInfo").innerHTML = voiceInfo(); return;
   }
   if (ev.target.id === "provider") {
-    const d = PROVIDERS[ev.target.value].defaults;
-    $("#baseUrl").value = d.baseUrl; $("#model").value = d.model;
+    const prov = ev.target.value, d = PROVIDERS[prov].defaults;
+    state.settings = { ...state.settings, provider: prov, baseUrl: d.baseUrl, model: prov === "browser" ? (state.settings.browserReady || d.model) : d.model };
+    save(KEY.settings, state.settings); return render();
   }
+  if (ev.target.id === "model" && state.settings.provider === "browser") { state.settings = { ...state.settings, model: ev.target.value }; return render(); }
 });
 document.addEventListener("input", (ev) => { if (ev.target.id === "rate") $("#rateVal").textContent = ev.target.value; });
 $("#scrim").addEventListener("click", closeSheet);

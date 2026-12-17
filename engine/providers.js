@@ -2,7 +2,21 @@
 // "anthropic" is for now. "openai" covers any OpenAI-compatible server (llama.cpp, Ollama, LM Studio, vLLM),
 // which is the path to running on a Común machine with a community-held model.
 
+import { DEFAULT_BROWSER_MODEL } from "./browser-model.js";
+
 export const PROVIDERS = {
+  browser: {
+    label: "On this device",
+    defaults: { baseUrl: "", model: DEFAULT_BROWSER_MODEL },
+    needsKey: false,
+    // Ready only once the learner has chosen to download the model; never downloads on its own.
+    ready: (settings) => settings.browserReady === settings.model,
+    async complete({ model }, req) {
+      const { completeInBrowser } = await import("./browser-model.js");
+      return completeInBrowser(model || DEFAULT_BROWSER_MODEL, req, req.onProgress);
+    },
+  },
+
   anthropic: {
     label: "Anthropic (Claude API)",
     defaults: { baseUrl: "https://api.anthropic.com", model: "claude-sonnet-5-5" },
@@ -25,7 +39,7 @@ export const PROVIDERS = {
   },
 
   openai: {
-    label: "Local or OpenAI-compatible server",
+    label: "Community or local server",
     defaults: { baseUrl: "http://localhost:11434/v1", model: "" },
     needsKey: false,
     async complete({ baseUrl, apiKey, model }, { system, messages, maxTokens, json = true }) {

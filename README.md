@@ -23,10 +23,10 @@ Speakers are added under a pseudonym, choose whether to be named, and say what t
 ## Getting started
 
 1. Open **https://rderoock.github.io/serambi/** on your phone in Chrome or Safari and add it to the home screen.
-2. In **Settings**, paste a Claude API key (from console.anthropic.com; a scene costs a few cents). Recording scenes needs no key.
+2. In **Settings**, pick a model. The default, **On this device**, downloads a small open model once (about 1 to 2.5 GB) and runs it in the browser, with nothing leaving the phone; it needs WebGPU (recent Chrome, Edge or Safari). Or point it at a **community or local server**, or paste a Claude API key. Recording scenes needs no model.
 3. For spoken Malay, the phone needs a Malay voice. Settings shows which voices the browser can use and what to do if there are none. On Android, Brave may hide them; Chrome does not.
 
-To run on one computer with no outside service, see [docs/LOCAL.md](docs/LOCAL.md).
+To serve the app and a model from one machine, such as a community server, see [docs/LOCAL.md](docs/LOCAL.md).
 
 ## Other languages
 
@@ -36,7 +36,7 @@ A language pack holds what the app knows about one language and one community's 
 
 - Daily scenes, word origins and Ask answers come from a model. They can be wrong, and origins carry a confidence label. Recorded scenes come from speakers.
 - Synthetic Malay voices are Malaysian, not Singaporean.
-- Not yet tested: a real local model, phones on a local network, and sessions with speakers other than the author.
+- Not yet tested: the in-browser model on a real device (only the setup screens and the no-WebGPU path were checked), a real local model, phones on a local network, and sessions with speakers other than the author.
 
 ## Plan
 
