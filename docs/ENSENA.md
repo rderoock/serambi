@@ -45,9 +45,10 @@ Built, in Teach mode:
 - A first form of consent and deletion: each speaker has a pseudonymous id and four scoped consent boxes (improve this tool, document, train a model, share), and "Delete speaker and their data" removes their recordings, corrections and sessions from the device.
 - A first form of in-session adaptation: before each attempt the app finds earlier corrections in the same variety that share words with the situation (plain keyword matching) and gives them to the model.
 - Model providers: the Claude API, a small relay so pilot participants do not hold a key, or any OpenAI-compatible server such as llama.cpp.
+- Local serving on one machine (`local/serve.py`, [LOCAL.md](LOCAL.md)): the app and the model server behind one address, with a script (`local/check-model.mjs`) that tests how well a model follows the app's prompts. Tested against a stand-in server, not yet a real local model.
 
 Not built:
-- Local hosting with HTTPS from a community machine (section 1). Today the app is served from GitHub Pages, which is why the microphone works, and the model call goes to a hosted model or to a local server the phone can reach.
+- Local hosting with HTTPS for phones on a community network (section 1). One machine can serve itself over `localhost` today. Phones need a certificate they trust, which is written up in LOCAL.md but untested.
 - Consent recorded as audio in the speaker's language, marking revoked material for removal from training sets already exported, Local Contexts labels, and a key that maps pseudonyms to names and stays on the community machine (section 5).
 - The running lexicon and embedding-based retrieval (section 6).
 - Sync to a community machine (section 7).
@@ -104,7 +105,7 @@ There is no speech recognition or text-to-speech for these languages, which is w
 ## Order of work
 
 1. **Pilot the correction loop with Singapore Malay speakers.** Commercial models are decent at Malay, so this tests the session design, record format and in-session adaptation without the cold-start problem. Everything except the language carries over. *The tool is built (Teach mode, `docs/PILOT.md`, the relay). The pilot is the current step.*
-2. Local hosting with HTTPS, so the whole loop runs on a community machine. Audio, IndexedDB, the session interface and JSONL export are done. *Local hosting is next, together with Sala's networking setup and a local model.*
+2. Local hosting with HTTPS, so the whole loop runs on a community machine. Audio, IndexedDB, the session interface and JSONL export are done. *One-machine serving is built; phones on a network need the certificate step in LOCAL.md, which is untested. The local model comparison is next.*
 3. Consent as audio, revocation that reaches exported data, and keys kept on the community machine. *First form done, rest not.*
 4. A running lexicon and better retrieval of past corrections. *Keyword retrieval done.*
 5. Sync to a Común machine, then the training pipeline in Aprende. *Not started.*

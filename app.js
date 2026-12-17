@@ -377,6 +377,11 @@ function renderSettings() {
       <input type="password" id="apiKey" value="${esc(st.apiKey)}" placeholder="${p.needsKey ? "sk-ant-…" : "leave blank for a local server"}" autocomplete="off"></label>
     <p class="sub">${st.provider === "anthropic" ? "Stored only on this device and sent only to the server above. A scene costs a few cents." : "Any OpenAI-compatible server: llama.cpp, Ollama, LM Studio. The server must allow requests from this page (CORS)."}</p>
     <label>Model <input id="model" value="${esc(st.model)}"></label>
+    <div class="controls">
+      <button type="button" data-action="listModels">List models on this server</button>
+      ${/\.github\.io$/.test(location.hostname) ? "" : `<button type="button" data-action="useLocal">Use the local model behind this page</button>`}
+    </div>
+    <div id="modelList"></div>
     <label>Speech rate <span id="rateVal">${st.rate}</span><input type="range" id="rate" min="0.5" max="1.2" step="0.05" value="${st.rate}"></label>
     <label class="check"><input type="checkbox" id="autoplay" ${st.autoplay ? "checked" : ""}> Speak replies aloud when joining a scene</label>
     ${canSpeak() ? `<label>Voice <select id="voicePick">${voiceOptions()}</select></label>` : ""}
@@ -393,7 +398,7 @@ function renderSettings() {
       <button class="danger" data-action="reset">Clear all</button>
     </div>
     <input type="file" id="importFile" accept="application/json" hidden>
-    <p class="sub">Serambi v1.7</p>`;
+    <p class="sub">Serambi v1.8</p>`;
 }
 
 // ---------- word sheet ----------
@@ -462,6 +467,25 @@ function openSheet(info, surface, ctx) {
   sheet.classList.add("open"); $("#scrim").classList.add("open");
 }
 function closeSheet() { $("#sheet").classList.remove("open"); $("#scrim").classList.remove("open"); }
+
+// ---------- local / OpenAI-compatible model list ----------
+async function listModels() {
+  const base = ($("#baseUrl").value.trim() || "").replace(/\/$/, ""), key = $("#apiKey").value.trim();
+  const box = $("#modelList");
+  box.innerHTML = `<p class="sub">Asking ${esc(base)}…</p>`;
+  try {
+    const res = await fetch(`${base}/models`, { headers: key ? { authorization: `Bearer ${key}` } : {} });
+    if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 160)}`);
+    const data = await res.json();
+    const ids = (data.data || data.models || []).map((m) => m.id || m.name || m.model).filter(Boolean);
+    if (!ids.length) { box.innerHTML = `<p class="sub">The server answered but lists no models. Pull one first (for Ollama: ollama pull &lt;name&gt;).</p>`; return; }
+    box.innerHTML = `<label>Models on this server <select id="modelPick">${ids.map((id) => `<option>${esc(id)}</option>`).join("")}</select></label><p class="sub">Choosing one fills the Model box above. Then Save.</p>`;
+    $("#model").value = ids[0];
+    $("#modelPick").addEventListener("change", (e) => { $("#model").value = e.target.value; });
+  } catch (e) {
+    box.innerHTML = `<p class="sub">Couldn't reach it. ${esc(e.message)}. Is the model server running? From another origin, it must also allow this page (CORS).</p>`;
+  }
+}
 
 // ---------- export / import ----------
 function exportData() {
@@ -544,6 +568,11 @@ document.addEventListener("click", (ev) => {
       if (configured() && !state.scenes.length) { state.current = null; generateScene(); }
       return;
     }
+    case "useLocal": {
+      $("#provider").value = "openai"; $("#baseUrl").value = "/llm/v1"; $("#apiKey").value = ""; $("#model").value = "";
+      return listModels();
+    }
+    case "listModels": return listModels();
     case "testVoice": {
       state.settings.voiceURI = $("#voicePick")?.value || "";
       state.settings.fallbackLang = $("#fallbackLang")?.value.trim() || "ms-MY";
