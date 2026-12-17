@@ -393,7 +393,7 @@ function renderSettings() {
       <button class="danger" data-action="reset">Clear all</button>
     </div>
     <input type="file" id="importFile" accept="application/json" hidden>
-    <p class="sub">Serambi v1.6</p>`;
+    <p class="sub">Serambi v1.7</p>`;
 }
 
 // ---------- word sheet ----------

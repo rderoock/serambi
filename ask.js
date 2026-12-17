@@ -42,7 +42,7 @@ export function initAsk({ PACK, esc, toast, canSpeak, configured, complete, getS
   function render() {
     const typed = $("#askbox")?.value; if (typed !== undefined && !A.fresh) A.draft = typed;
     const msgs = A.msgs.map((m) => m.role === "note" ? `<div class="msgnote">${esc(m.content)}</div>` : m.role === "user"
-      ? `<div class="msg me">${esc(m.content).replace(/\n/g, "<br>")}</div>`
+      ? `<div class="msg me">${m.anchor ? `<div class="anchor">${esc(m.anchor)}</div>` : ""}${esc(m.content).replace(/\n/g, "<br>")}</div>`
       : `<div class="msg ai">${fmt(m.content)}</div>`).join("");
     const ctx = A.ctx
       ? `<div class="askctx"><span>About: <b>${esc(A.ctx.label)}</b>${A.ctx.line ? `<span class="ctxline">${esc(A.ctx.line)}</span>` : ""}</span> <button type="button" data-ask="clearctx" aria-label="Remove">×</button></div>`
@@ -71,10 +71,12 @@ export function initAsk({ PACK, esc, toast, canSpeak, configured, complete, getS
   async function send(text) {
     if (!text || A.busy) return;
     if (!configured()) { toast("Set up a model in Settings first."); return go("settings"); }
-    A.msgs.push({ role: "user", content: text }); A.draft = ""; A.busy = true; persist();
+    const anchor = A.anchorPending && A.ctx ? `About ${A.ctx.label}${A.ctx.line ? `: "${A.ctx.line}"` : ""}` : "";
+    A.anchorPending = false;
+    A.msgs.push({ role: "user", content: text, ...(anchor ? { anchor } : {}) }); A.draft = ""; A.busy = true; persist();
     A.fresh = true; rerender(); A.fresh = false; after();
     try {
-      let hist = A.msgs.filter((m) => m.role !== "note").slice(-20).map(({ role, content }) => ({ role, content }));
+      let hist = A.msgs.filter((m) => m.role !== "note").slice(-20).map(({ role, content, anchor }) => ({ role, content: anchor ? `[${anchor}]\n${content}` : content }));
       while (hist.length && hist[0].role !== "user") hist.shift();
       const reply = await complete(getSettings(), { system: askSystem(PACK, A.ctx), messages: hist, maxTokens: 1500, json: false });
       if (!reply.trim()) throw new Error("Empty reply.");
@@ -91,7 +93,7 @@ export function initAsk({ PACK, esc, toast, canSpeak, configured, complete, getS
     if (b.dataset.askq) { go("ask"); return send(b.dataset.askq); }
     switch (b.dataset.ask) {
       case "clearctx": A.ctx = null; return rerender();
-      case "attach": A.ctx = A.attachable?.() || null; return rerender();
+      case "attach": A.ctx = A.attachable?.() || null; A.anchorPending = !!A.ctx; return rerender();
       case "new": if (confirm("Clear this conversation?")) { A.msgs = []; persist(); rerender(); } return;
     }
   });
@@ -110,7 +112,7 @@ export function initAsk({ PACK, esc, toast, canSpeak, configured, complete, getS
     render,
     // Open Ask anchored to something: { label, text }, optionally with a first question.
     open(ctx, question) {
-      A.ctx = ctx;
+      A.ctx = ctx; A.anchorPending = true;
       if (A.msgs.length && A.msgs[A.msgs.length - 1].role !== "note") A.msgs.push({ role: "note", content: `Now asking about: ${ctx.label}` });
       go("ask"); if (question) send(question); else after(); },
     setAttachable(fn) { A.attachable = fn; },
