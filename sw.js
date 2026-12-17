@@ -1,5 +1,5 @@
 // Caches the app shell so it opens offline. API calls always go to the network.
-const CACHE = "serambi-v1-3";
+const CACHE = "serambi-v1-4";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "teach.js", "ask.js", "engine/ask-prompt.js", "engine/store.js", "engine/teach-prompt.js", "engine/providers.js", "engine/prompts.js", "lang/compose.js", "lang/ms/base.js", "lang/ms/sg/index.js", "lang/ms/sg/sample.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-180.png"];
 
 self.addEventListener("install", (e) => {

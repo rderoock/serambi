@@ -87,7 +87,8 @@ if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged 
 function utter(text, gender) {
   const u = new SpeechSynthesisUtterance(text);
   pickVoice();
-  u.lang = voice?.lang || PACK.voice.locales[0];
+  // With no listed voice, ask the engine for a language code it knows. "ms-SG" is not one on Android.
+  u.lang = voice?.lang || (state.settings.fallbackLang || "ms-MY").trim();
   if (voice) u.voice = voice;
   u.rate = Number(state.settings.rate) || 0.9;
   u.pitch = gender === "female" ? 1.2 : 0.9;
@@ -379,6 +380,8 @@ function renderSettings() {
     <label class="check"><input type="checkbox" id="autoplay" ${st.autoplay ? "checked" : ""}> Speak replies aloud when joining a scene</label>
     ${canSpeak() ? `<label>Voice <select id="voicePick">${voiceOptions()}</select></label>` : ""}
     <p class="sub" id="voiceInfo">${voiceInfo()}</p>
+    <label>Language code if no voice is listed <input id="fallbackLang" value="${esc(st.fallbackLang || "ms-MY")}" autocapitalize="off"></label>
+    <p class="sub">Used when the browser lists no Malay voice. The phone's own text-to-speech then picks a voice for this code. Try ms-MY, then id-ID.</p>
     <div class="controls"><button data-action="saveSettings">Save</button>${canSpeak() ? `<button data-action="testVoice">Test voice</button>` : ""}</div>
     <hr>
     <h4>Your data</h4>
@@ -389,7 +392,7 @@ function renderSettings() {
       <button class="danger" data-action="reset">Clear all</button>
     </div>
     <input type="file" id="importFile" accept="application/json" hidden>
-    <p class="sub">Serambi v1.3</p>`;
+    <p class="sub">Serambi v1.4</p>`;
 }
 
 // ---------- word sheet ----------
@@ -513,15 +516,16 @@ document.addEventListener("click", (ev) => {
       const prov = $("#provider").value;
       state.settings = { ...state.settings, provider: prov, baseUrl: $("#baseUrl").value.trim() || PROVIDERS[prov].defaults.baseUrl,
         apiKey: $("#apiKey").value.trim(), model: $("#model").value.trim() || PROVIDERS[prov].defaults.model,
-        rate: Number($("#rate").value), autoplay: $("#autoplay").checked, voiceURI: $("#voicePick")?.value || "" };
+        rate: Number($("#rate").value), autoplay: $("#autoplay").checked, voiceURI: $("#voicePick")?.value || "", fallbackLang: $("#fallbackLang").value.trim() || "ms-MY" };
       save(KEY.settings, state.settings); toast("Saved.");
       if (configured() && !state.scenes.length) { state.current = null; generateScene(); }
       return;
     }
     case "testVoice": {
       state.settings.voiceURI = $("#voicePick")?.value || "";
+      state.settings.fallbackLang = $("#fallbackLang")?.value.trim() || "ms-MY";
       speak(PACK.voice.test); refreshVoiceUi();
-      return toast(voice ? `Speaking with ${voice.name} (${voice.lang}).` : "No Malay or Indonesian voice found. Using your device default.", 5000);
+      return toast(voice ? `Speaking with ${voice.name} (${voice.lang}).` : `No Malay voice listed. Asking the phone for ${state.settings.fallbackLang}.`, 5000);
     }
     case "export": return exportData();
     case "import": return $("#importFile").click();
