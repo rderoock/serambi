@@ -1,11 +1,11 @@
 :root {
-  --bg: #f6f1e7; --ink: #1d2422; --muted: #6b6f68; --card: #fffdf8; --line: #e3dccd;
-  --accent: #1f3a34; --accent-2: #b5562f; --hl: #f3e3b8;
+  --bg: #eef2fa; --ink: #17244a; --muted: #55607a; --card: #ffffff; --line: #cfd8ea;
+  --accent: #1f3f8a; --accent-2: #b5562f; --hl: #dbe6fb;
   --serif: "Iowan Old Style", "Palatino", Georgia, serif;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #151a19; --ink: #ece6da; --muted: #9a9e96; --card: #1e2523; --line: #2f3734; --accent: #8fc1b0; --accent-2: #e09a72; --hl: #3a3420; }
+  :root { --bg: #17244a; --ink: #e4e8f3; --muted: #a7b1cc; --card: #1f2e5a; --line: #33437a; --accent: #a9c4ff; --accent-2: #f0a07a; --hl: #2c3d72; }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); -webkit-text-size-adjust: 100%; }
