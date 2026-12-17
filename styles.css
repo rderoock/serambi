@@ -184,3 +184,10 @@ h2.sec { font-family: var(--serif); font-size: 1.25rem; margin: .4rem 0 .2rem; }
 .controls.tight { margin: 4px 0 0; gap: 12px; }
 li.editing { background: var(--hl); border-radius: 8px; }
 .controls.tight button { border: none; background: none; padding: 2px 0; }
+
+/* Wider screens: keep the bottom bar the width of the content and make it readable. */
+@media (min-width: 700px) {
+  nav { padding-left: calc((100% - 640px) / 2); padding-right: calc((100% - 640px) / 2); }
+  nav button { font-size: 1rem; padding: 18px 0; }
+  main { padding-bottom: 130px; }
+}

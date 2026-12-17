@@ -520,7 +520,7 @@ async function listModels() {
     $("#model").value = ids[0];
     $("#modelPick").addEventListener("change", (e) => { $("#model").value = e.target.value; });
   } catch (e) {
-    box.innerHTML = `<p class="sub">Couldn't reach it. ${esc(e.message)}. Is the model server running? From another origin, it must also allow this page (CORS).</p>`;
+    box.innerHTML = `<p class="sub">Couldn't reach it (${esc(e.message)}). Is the model server running? ${location.hostname === "localhost" || location.hostname === "127.0.0.1" ? "" : "From this page the server must also allow requests from " + esc(location.origin) + " (for Ollama, start it with OLLAMA_ORIGINS set to that address). The simpler route is to run local/serve.py and open http://localhost:8080, which needs no such setting."}</p>`;
   }
 }
 
