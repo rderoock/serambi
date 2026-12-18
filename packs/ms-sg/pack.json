@@ -1,0 +1,140 @@
+{
+ "format": "comun-language-pack",
+ "version": 1,
+ "id": "ms-sg",
+ "base": "ms",
+ "variety": "sg",
+ "baseName": "Malay",
+ "name": "Singapore Malay",
+ "shortName": "Singapore",
+ "endonym": "Bahasa Melayu (Singapura)",
+ "contrastWith": "standard Malaysian Malay and Indonesian",
+ "glossLanguage": "English",
+ "voice": {
+  "locales": [
+   "ms-SG",
+   "ms-MY",
+   "ms",
+   "id-ID",
+   "id"
+  ],
+  "fallback": "ms-MY",
+  "test": "Selamat pagi, apa khabar?"
+ },
+ "asr": {
+  "whisper": "malay",
+  "code": "ms"
+ },
+ "learner": "An English-speaking academic, early beginner (basic vocabulary and simple sentences). He wants to understand the language itself: roots, affixes, where words come from, and what grammatical and social choices mean.",
+ "rootNotes": "For clipped colloquial forms give the full form as root and say so (nak -> hendak, dah -> sudah). Native Malay words are Austronesian.",
+ "styleGuide": "MALAY, ACROSS VARIETIES\n- Words are built from roots with prefixes, suffixes, circumfixes and reduplication (ber-, meN-, di-, ter-, pe(N)-, ke-...-an, pe(N)-...-an, -kan, -i, -an).\n- Pronoun choice and kinship address index relationship and age.\n\nVARIETY: SINGAPORE MALAY AS SPOKEN\n- Natural, everyday spoken Malay as used by Malay Singaporeans. Not textbook formal, not social-media shorthand.\n- Colloquial forms are normal in speech: tak (not tidak), nak (hendak), dah (sudah), je (sahaja), ke (question marker), camne/macam mana, kat (dekat), dengan/ngan.\n- Pronouns: close peers aku/kau; polite or neutral saya/awak. Elders and strangers are addressed with kinship terms (pakcik, makcik, abang/bang, kakak/kak, adik/dik, nenek, atuk), and speakers often refer to themselves by kinship term (\"nanti pakcik hantar\").\n- Particles carry tone: lah, kan, pun, eh, tu, ni.\n- Light code-switching into English is natural (okay, actually, confirm, then, so). Sparingly and only where realistic.\n- Setting details are Singaporean: dollars and cents (dolar, sen), HDB flats, void decks, MRT, hawker centres, kopitiam, Geylang Serai, Tampines, Woodlands, Jurong, Bedok, Pasir Ris.\n- AVOID Indonesian forms (nggak, gue/lo, banget, kok, mobil, uang) and Malaysia-only details (ringgit, Malaysian place names as the setting).",
+ "originLayers": [
+  "Austronesian",
+  "Sanskrit",
+  "Arabic",
+  "Persian",
+  "Tamil",
+  "Portuguese",
+  "Dutch",
+  "Hokkien",
+  "Cantonese",
+  "English",
+  "Other",
+  "Unknown"
+ ],
+ "ladder": [
+  {
+   "tier": "transactional",
+   "situations": [
+    "ordering at a hawker centre stall",
+    "taking a taxi or private-hire ride",
+    "buying produce at a wet market",
+    "asking for directions near an MRT station",
+    "a clinic or pharmacy counter",
+    "a provision shop (kedai runcit) in an HDB estate",
+    "buying kuih from a stall at a bazaar",
+    "the counter at a nasi padang shop"
+   ]
+  },
+  {
+   "tier": "social",
+   "situations": [
+    "neighbours chatting at the HDB void deck",
+    "coworkers on a lunch break",
+    "friends catching up at a kopitiam",
+    "parents waiting outside a school",
+    "two people meeting at a community centre class",
+    "teammates after a futsal game"
+   ]
+  },
+  {
+   "tier": "family and ceremony",
+   "situations": [
+    "a Hari Raya house visit",
+    "a phone call with an aunt (makcik)",
+    "helping prepare food before a wedding (kenduri)",
+    "a family dinner where an elder asks about work",
+    "visiting grandparents on a weekend"
+   ]
+  },
+  {
+   "tier": "extended talk",
+   "situations": [
+    "telling a friend a story about something that went wrong",
+    "debating where to go for a trip",
+    "explaining a decision to an older relative",
+    "friends arguing about the best nasi lemak",
+    "giving advice to a younger cousin"
+   ]
+  }
+ ],
+ "askStarters": [
+  "What does the prefix meN- actually do?",
+  "How do I choose between kamu, awak and anda?",
+  "Why do Singapore speakers say lah and meh?",
+  "Which words here came from Arabic, Sanskrit or Chinese?"
+ ],
+ "vitality": "spoken",
+ "varieties": [],
+ "orthographies": [],
+ "sources": [
+  "speaker",
+  "learner",
+  "archive"
+ ],
+ "access": [
+  {
+   "id": "public",
+   "label": "Anyone"
+  },
+  {
+   "id": "community",
+   "label": "Community members"
+  },
+  {
+   "id": "restricted",
+   "label": "Stewards only"
+  }
+ ],
+ "defaultAccess": "community",
+ "seasonal": false,
+ "charter": {
+  "status": "model-generated",
+  "modelWritesLanguage": true,
+  "modelAnalyses": true,
+  "ask": true,
+  "authors": [
+   "Roberto de Roock"
+  ],
+  "review": "",
+  "orthography": "Rumi (Latin script), common spelling",
+  "sharing": "Public. Contains no recordings of community speech.",
+  "notes": "Scenes and word analyses are written by a model. Origins carry a confidence label. Not reviewed by speakers."
+ },
+ "samples": [
+  "scenes/sample-voiddeck.json",
+  "scenes/sample-hawker.json"
+ ],
+ "scenes": [],
+ "exported": "2026-12-18"
+}

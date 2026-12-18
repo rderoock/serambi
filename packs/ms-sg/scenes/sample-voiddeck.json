@@ -1,0 +1,329 @@
+{
+ "id": "sample-voiddeck",
+ "date": "sample",
+ "title": "Good morning at the void deck",
+ "setting": "An HDB void deck in the morning. A young woman greets an older neighbour.",
+ "tier": "first words",
+ "level": 1,
+ "speakers": [
+  {
+   "id": "A",
+   "name": "Makcik",
+   "role": "neighbour, sixties",
+   "gender": "female"
+  },
+  {
+   "id": "B",
+   "name": "Aisyah",
+   "role": "neighbour, twenties",
+   "gender": "female"
+  }
+ ],
+ "turns": [
+  {
+   "speaker": "B",
+   "text": "Assalamualaikum, makcik.",
+   "translation": "Peace be upon you, auntie.",
+   "grammar": {
+    "pattern": "Greeting plus a term of address",
+    "notes": [
+     "Malay greetings usually add a kinship word for the person (makcik, pakcik, abang, kakak) rather than a name.",
+     "No verb is needed: a fixed greeting plus whom you greet is a complete sentence."
+    ]
+   }
+  },
+  {
+   "speaker": "A",
+   "text": "Waalaikumsalam. Apa khabar?",
+   "translation": "And upon you. How are you?",
+   "grammar": {
+    "pattern": "Fixed reply, then a question with no verb",
+    "notes": [
+     "Apa khabar is question word plus noun, 'what news'. Malay has no word for 'is' or 'are' here.",
+     "Questions keep the order of a statement; the question word and rising intonation do the work."
+    ]
+   }
+  },
+  {
+   "speaker": "B",
+   "text": "Baik, makcik. Makcik sihat?",
+   "translation": "Fine, auntie. Are you well?",
+   "grammar": {
+    "pattern": "Short answer, then a yes-or-no question by intonation",
+    "notes": [
+     "Makcik sihat? is literally 'auntie healthy?'. Adjectives act as the predicate with no linking verb.",
+     "Saying makcik instead of a word for 'you' is the polite way to address an older person. Malay often puts a title where English puts 'you'."
+    ]
+   }
+  },
+  {
+   "speaker": "A",
+   "text": "Sihat, alhamdulillah. Nak pergi mana?",
+   "translation": "Well, thank God. Where are you off to?",
+   "grammar": {
+    "pattern": "Subject left out, then 'want' plus verb plus question word",
+    "notes": [
+     "Nak, short for hendak, marks what someone wants or is about to do; in speech it works like 'going to'.",
+     "The subject is dropped because both speakers know who is meant.",
+     "Mana sits where the answer will go: 'want go where?'."
+    ]
+   }
+  },
+  {
+   "speaker": "B",
+   "text": "Nak pergi kerja.",
+   "translation": "Going to work.",
+   "grammar": {
+    "pattern": "An answer that reuses the question's frame",
+    "notes": [
+     "The reply keeps nak pergi and swaps the answer in for mana.",
+     "In casual speech pergi needs no preposition before an activity; more formal Malay would say pergi ke tempat kerja."
+    ]
+   }
+  },
+  {
+   "speaker": "A",
+   "text": "Okay. Jalan elok-elok.",
+   "translation": "Okay. Go carefully.",
+   "grammar": {
+    "pattern": "Bare verb as a gentle command, with a doubled adjective",
+    "notes": [
+     "A verb on its own, jalan 'walk, go', is a friendly instruction.",
+     "Doubling an adjective, elok to elok-elok, turns it into an adverb of manner: 'nicely, carefully'."
+    ]
+   }
+  },
+  {
+   "speaker": "B",
+   "text": "Terima kasih, makcik.",
+   "translation": "Thank you, auntie.",
+   "grammar": {
+    "pattern": "Fixed phrase plus a term of address",
+    "notes": [
+     "Terima kasih is literally 'receive affection'; it is used as one unit.",
+     "Ending on the kinship term again keeps the exchange warm and polite."
+    ]
+   }
+  }
+ ],
+ "words": {
+  "assalamualaikum": {
+   "root": "assalamualaikum",
+   "affixes": [],
+   "formation": "Fixed greeting borrowed whole.",
+   "gloss": "peace be upon you",
+   "origin": {
+    "layer": "Arabic",
+    "detail": "as-salāmu ʿalaykum",
+    "confidence": "high"
+   },
+   "social": "Muslim greeting; signals shared community, natural from an elder to a Malay customer."
+  },
+  "waalaikumsalam": {
+   "root": "waalaikumsalam",
+   "affixes": [],
+   "formation": "Fixed reply borrowed whole.",
+   "gloss": "and upon you be peace",
+   "origin": {
+    "layer": "Arabic",
+    "detail": "wa-ʿalaykum as-salām",
+    "confidence": "high"
+   },
+   "social": "The expected reply; skipping it would be noticeably rude."
+  },
+  "apa": {
+   "root": "apa",
+   "affixes": [],
+   "formation": "",
+   "gloss": "what",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay question word",
+    "confidence": "high"
+   },
+   "social": ""
+  },
+  "nak": {
+   "root": "hendak",
+   "affixes": [],
+   "formation": "Spoken clipping of hendak.",
+   "gloss": "want (to)",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": "Everyday spoken form; hendak sounds bookish."
+  },
+  "okay": {
+   "root": "okay",
+   "affixes": [],
+   "formation": "",
+   "gloss": "okay",
+   "origin": {
+    "layer": "English",
+    "detail": "okay",
+    "confidence": "high"
+   },
+   "social": "Ordinary code-switch in everyday speech.",
+   "variety": "English switches like this are especially frequent in Singapore Malay."
+  },
+  "terima": {
+   "root": "terima",
+   "affixes": [],
+   "formation": "",
+   "gloss": "receive",
+   "origin": {
+    "layer": "Unknown",
+    "detail": "",
+    "confidence": "low"
+   },
+   "social": ""
+  },
+  "kasih": {
+   "root": "kasih",
+   "affixes": [],
+   "formation": "Terima kasih is literally 'receive affection'.",
+   "gloss": "affection, love",
+   "origin": {
+    "layer": "Unknown",
+    "detail": "",
+    "confidence": "low"
+   },
+   "social": ""
+  },
+  "makcik": {
+   "root": "makcik",
+   "affixes": [],
+   "formation": "Compound of (e)mak 'mother' + (ke)cik 'small': 'little mother'.",
+   "gloss": "auntie; polite address for an older woman",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "emak + kecik/kecil",
+    "confidence": "high"
+   },
+   "social": "Default respectful address for an older woman, including a neighbour you know only by sight."
+  },
+  "khabar": {
+   "root": "khabar",
+   "affixes": [],
+   "formation": "",
+   "gloss": "news",
+   "origin": {
+    "layer": "Arabic",
+    "detail": "khabar 'news'",
+    "confidence": "high"
+   },
+   "social": "Apa khabar is literally 'what news?', the everyday 'how are you'."
+  },
+  "baik": {
+   "root": "baik",
+   "affixes": [],
+   "formation": "",
+   "gloss": "good, fine",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": "The usual answer to apa khabar."
+  },
+  "sihat": {
+   "root": "sihat",
+   "affixes": [],
+   "formation": "",
+   "gloss": "healthy, well",
+   "origin": {
+    "layer": "Arabic",
+    "detail": "ṣiḥḥa 'health'",
+    "confidence": "high"
+   },
+   "social": "",
+   "variety": "Singapore and Malaysian spelling; Indonesian writes sehat."
+  },
+  "alhamdulillah": {
+   "root": "alhamdulillah",
+   "affixes": [],
+   "formation": "Fixed phrase borrowed whole.",
+   "gloss": "praise be to God",
+   "origin": {
+    "layer": "Arabic",
+    "detail": "al-ḥamdu lillāh",
+    "confidence": "high"
+   },
+   "social": "Often added after saying you are well."
+  },
+  "pergi": {
+   "root": "pergi",
+   "affixes": [],
+   "formation": "",
+   "gloss": "go",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": "Often shortened to gi in fast speech."
+  },
+  "mana": {
+   "root": "mana",
+   "affixes": [],
+   "formation": "",
+   "gloss": "where, which",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native question word",
+    "confidence": "high"
+   },
+   "social": "Nak pergi mana? is a friendly greeting, not a demand to know your business."
+  },
+  "kerja": {
+   "root": "kerja",
+   "affixes": [],
+   "formation": "",
+   "gloss": "work",
+   "origin": {
+    "layer": "Sanskrit",
+    "detail": "often traced to kārya 'task, work'",
+    "confidence": "medium"
+   },
+   "social": ""
+  },
+  "jalan": {
+   "root": "jalan",
+   "affixes": [],
+   "formation": "",
+   "gloss": "walk; road",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": ""
+  },
+  "elok-elok": {
+   "root": "elok",
+   "affixes": [
+    "REDUP"
+   ],
+   "formation": "Reduplication of elok 'good, fine': 'nicely, carefully'.",
+   "gloss": "carefully, properly",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": "Jalan elok-elok is the usual send-off: 'go carefully'."
+  }
+ },
+ "curiosity": {
+  "title": "A greeting that asks where you are going",
+  "body": "Nak pergi mana? ('where are you going?') sounds nosy in English, but between neighbours it works like 'hello'. Nobody expects a full answer. A short reply such as nak pergi kerja or just keluar sekejap ('out for a bit') is enough, and the send-off jalan elok-elok closes the exchange."
+ },
+ "target_roots": [
+  "makcik",
+  "khabar",
+  "pergi",
+  "elok"
+ ]
+}

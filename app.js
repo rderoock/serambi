@@ -1,4 +1,4 @@
-import { loadPack, listPacks } from "./lang/index.js";
+import { loadPack, listPacks, packError } from "./lang/index.js";
 import { PROVIDERS, complete, extractJSON } from "./engine/providers.js";
 import { BROWSER_MODELS, webgpuStatus, ensureEngine, removeModel, modelSource } from "./engine/browser-model.js";
 import { sceneSystem, sceneUser, joinSystem, wordSystem, lineGrammarSystem, lineGrammarUser } from "./engine/prompts.js";
@@ -60,6 +60,7 @@ const state = {
   }
 }
 if (uiLang() === "es") setLang("es");
+if (packError) setTimeout(() => toast(packError, 9000), 600);
 const configured = () => { const p = PROVIDERS[state.settings.provider]; return p?.ready ? p.ready(state.settings) : (!p?.needsKey || !!state.settings.apiKey); };
 
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -479,7 +480,9 @@ function renderSettings() {
   return `<h1>Settings</h1>
     <label>Language of the app ${tip("Changes the app's buttons and instructions. Scenes and word notes stay in the language they were written in.")} <select id="uiLang"><option value="en" ${ui === "en" ? "selected" : ""}>English</option><option value="es" ${ui === "es" ? "selected" : ""}>Español</option></select></label>
     <p class="sub">Language: ${esc(PACK.name)} (${esc(PACK.baseName)} base with a ${esc(PACK.shortName)} layer)</p>
-    ${listPacks().length > 1 ? `<label>Language pack <select id="packPick">${listPacks().map((p) => `<option value="${esc(p.id)}" ${p.id === `${PACK.base}-${PACK.variety}` ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></label>` : ""}
+    ${listPacks().length > 1 || PACK.fromData ? `<label>Language pack ${tip("A language pack is one community's language material and its rules. Built-in packs are listed here. A pack from a folder is shown as the current one.")} <select id="packPick">${PACK.fromData ? `<option value="" selected>${esc(PACK.name)} (from a folder)</option>` : ""}${listPacks().map((p) => `<option value="${esc(p.id)}" ${!PACK.fromData && p.id === `${PACK.base}-${PACK.variety}` ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></label>` : ""}
+    <label>Open a language pack from a folder ${tip("A pack can be a folder of files on your community's server or drive. Type its address, such as packs/ms-sg/ or https://example.org/packs/wsh/. The app reads it and nothing else changes on this device.")} <input id="packRef" autocomplete="off" placeholder="packs/ms-sg/" value="${PACK.fromData ? esc(PACK.fromData.replace(new URL("./", location.href.split("?")[0]).href, "")) : ""}"></label>
+    <div class="controls"><button data-action="openpack">Open this pack</button>${PACK.fromData ? `<button data-action="builtin">Back to the built-in packs</button>` : ""}</div>
     <label>Model provider ${tip("The model is the program that writes new scenes and explains words. On this device: free and private, but needs a recent laptop or phone and a one-time download. Community or local server: a computer your community or you run. Claude: a paid service from Anthropic; what you type is sent to it.")} <select id="provider">${opts}</select></label>
     ${st.provider === "browser" ? browserBlock(st) : serverBlock(st, p)}
     <label>Speech rate <span id="rateVal">${st.rate}</span><input type="range" id="rate" min="0.5" max="1.2" step="0.05" value="${st.rate}"></label>
@@ -821,6 +824,8 @@ document.addEventListener("click", (ev) => {
   if (t.dataset.join) return startJoin(sceneToShow(), t.dataset.join);
   if (t.dataset.hint !== undefined) { const box = $("#say"); box.value = state.join.hints[Number(t.dataset.hint)].text; box.focus(); return; }
   switch (t.dataset.action) {
+    case "openpack": { const v = $("#packRef")?.value.trim(); if (!v || !v.includes("/")) return toast("Type the address of the pack's folder, ending in a slash."); try { localStorage.setItem("serambi.pack", v); } catch {} location.href = location.pathname; return; }
+    case "builtin": try { localStorage.removeItem("serambi.pack"); } catch {} location.href = location.pathname; return;
     case "playall": { const s = sceneToShow(); const g = Object.fromEntries(s.speakers.map((p) => [p.id, p.gender])); return speakSeq(s.turns.map((x) => ({ text: x.text, gender: g[x.speaker], audio: x.audio })), highlightTurn); }
     case "askword": {
       if (!lastSheet) return;
@@ -892,7 +897,7 @@ document.addEventListener("submit", (ev) => {
 });
 document.addEventListener("change", (ev) => {
   if (ev.target.id === "importFile" && ev.target.files[0]) importData(ev.target.files[0]);
-  if (ev.target.id === "packPick") { try { localStorage.setItem("serambi.pack", ev.target.value); } catch {} location.reload(); return; }
+  if (ev.target.id === "packPick") { if (!ev.target.value) return; try { localStorage.setItem("serambi.pack", ev.target.value); } catch {} location.href = location.pathname; return; }
   if (ev.target.id === "voicePick") {
     state.settings.voiceURI = ev.target.value; save(KEY.settings, state.settings);
     speak(PACK.voice.test); $("#voiceInfo").innerHTML = voiceInfo(); return;

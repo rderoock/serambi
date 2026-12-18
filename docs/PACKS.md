@@ -2,6 +2,8 @@
 
 A language pack is what the app knows about one language and one community's way of speaking it. For a language that models handle poorly, the pack is written by speakers. A model does not write it, and the app is built so that it does not have to.
 
+A pack can be written as code (`lang/<id>/`, below) or as a folder of plain data, which needs no code at all: see [PACK-FORMAT.md](PACK-FORMAT.md). The app opens a data pack with `?pack=packs/<id>/`, and `node local/export-pack.mjs` writes a pack from this form to that one.
+
 ## Steps
 
 1. Copy `lang/_template/` to `lang/<your-id>/`. It holds `base.js` (the language), `variety/index.js` (one community's speech and the charter) and `variety/sample.js` (one scene, in the format scenes use).

@@ -6,6 +6,8 @@ import { palette, paletteChars, nfc } from "./engine/palette.js";
 import * as sync from "./engine/sync.js";
 import { parseCSV, toCSV } from "./engine/csv.js";
 import { zip } from "./engine/zip.js";
+import { unzip } from "./engine/unzip.js";
+import { packToData, FORMAT, VERSION } from "./lang/pack-data.js";
 import { tip } from "./engine/tips.js";
 
 const WORD_RE = /[\p{L}\p{M}'’]+(?:-[\p{L}\p{M}'’]+)*/gu;
@@ -223,12 +225,12 @@ export function initRecord(ctx) {
   }
   function homeSection() {
     const accessLabel = (id) => PACK.access.find((a) => a.id === id)?.label || id || "";
-    const items = R.scenes.map((s) => `<li><b>${esc(s.title)}</b><div class="sub">${s.source?.type === "archive" ? "From an archive" : s.source?.type === "learner" ? `Said by ${esc(creditOf(s.told_by))}` : `Told by ${esc(creditOf(s.told_by))}`}${s.written_by ? `, written down by ${esc(s.written_by)}` : ""} · ${s.turns.length} lines · ${s.checked ? "confirmed" : "not yet confirmed"}${s.access ? ` · ${esc(accessLabel(s.access))}` : ""}${s.from_server ? " · from the community server" : s.shared_at ? " · shared" : ""}</div>
-      <div class="controls tight">${s.from_server ? "" : `<button class="link" data-r="open" data-id="${esc(s.id)}">Open</button><button class="link" data-r="export" data-id="${esc(s.id)}">Export</button>`}${s.from_server || s.shared_at ? `<button class="link danger" data-r="withdraw" data-id="${esc(s.id)}">Withdraw from server</button>` : ""}${s.from_server ? "" : `<button class="link danger" data-r="delScene" data-id="${esc(s.id)}">Delete</button>`}</div></li>`).join("");
+    const items = R.scenes.map((s) => `<li><b>${esc(s.title)}</b><div class="sub">${s.source?.type === "archive" ? "From an archive" : s.source?.type === "learner" ? `Said by ${esc(creditOf(s.told_by))}` : `Told by ${esc(creditOf(s.told_by))}`}${s.written_by ? `, written down by ${esc(s.written_by)}` : ""} · ${s.turns.length} lines · ${s.checked ? "confirmed" : "not yet confirmed"}${s.access ? ` · ${esc(accessLabel(s.access))}` : ""}${s.from_pack ? " · from a language pack" : s.from_server ? " · from the community server" : s.shared_at ? " · shared" : ""}</div>
+      <div class="controls tight">${s.from_server || s.from_pack ? "" : `<button class="link" data-r="open" data-id="${esc(s.id)}">Open</button><button class="link" data-r="export" data-id="${esc(s.id)}">Export</button>`}${s.from_server || s.shared_at ? `<button class="link danger" data-r="withdraw" data-id="${esc(s.id)}">Withdraw from server</button>` : ""}${s.from_server ? "" : `<button class="link danger" data-r="delScene" data-id="${esc(s.id)}">Delete</button>`}</div></li>`).join("");
     return `${serverSection()}<h4>Scenes recorded with speakers ${tip("Scenes recorded on this phone, and scenes received from your community's server. Open one to keep recording, write lines down, or have the speaker confirm it.")}</h4>
       ${items ? `<ul class="history">${items}</ul>` : `<p class="empty">None yet.</p>`}
-      <div class="controls"><button data-r="importPick">Import a scene</button><button data-r="bulk">Import recordings from a spreadsheet</button><button data-r="mukurtu">Export for Mukurtu</button>${tip("Import a scene: open a scene file someone exported from another phone. Import recordings from a spreadsheet: bring in an archive's catalogue with its recordings. Export for Mukurtu: Mukurtu is a free platform many tribes and archives use to keep their own collections under their own rules. This makes a file of confirmed scenes that its importer accepts.")}</div>
-      <input type="file" id="r-import" accept="application/json" hidden>`;
+      <div class="controls"><button data-r="importPick">Import a scene</button><button data-r="bulk">Import recordings from a spreadsheet</button><button data-r="mukurtu">Export for Mukurtu</button><button data-r="packExport">Export language pack</button><button data-r="packPick">Import a language pack</button>${tip("Export language pack: one zip with this language's rules and every scene recorded here, with each speaker's consent attached to their scenes. Other tools read it, and so can another phone. Import a language pack: add the scenes from such a zip. Import a scene: open a scene file someone exported from another phone. Import recordings from a spreadsheet: bring in an archive's catalogue with its recordings. Export for Mukurtu: Mukurtu is a free platform many tribes and archives use to keep their own collections under their own rules. This makes a file of confirmed scenes that its importer accepts.")}</div>
+      <input type="file" id="r-import" accept="application/json" hidden><input type="file" id="r-packfile" accept=".zip,application/zip" hidden>`;
   }
 
   // ---------- bulk import (archive spreadsheets, Mukurtu exports) ----------
@@ -315,7 +317,7 @@ export function initRecord(ctx) {
   // Confirmed scenes as Mukurtu import sheets plus the recordings, in one ZIP. Column names follow Mukurtu's
   // field labels; each site's exact template is at /admin/import/format, so the steward checks them there.
   async function exportMukurtu() {
-    const scenes = R.scenes.filter((s) => s.checked && !s.from_server);
+    const scenes = R.scenes.filter((s) => s.checked && !s.from_server && !s.from_pack);
     if (!scenes.length) return toast("No confirmed scenes to export yet.");
     const protocol = (id) => PACK.access.find((a) => a.id === id)?.mukurtu || "";
     const files = [], media = [], items = [];
@@ -386,6 +388,59 @@ export function initRecord(ctx) {
     await refresh(); ctx.onScenesChanged?.(); toast(`Imported "${j.scene.title}".`); ctx.rerender();
   }
 
+  // ---------- language pack (docs/PACK-FORMAT.md) ----------
+  const extOf = (mime) => (/mp4|aac|m4a/.test(mime) ? "m4a" : /ogg/.test(mime) ? "ogg" : "webm");
+  async function exportPack() {
+    await refresh();
+    const mine = R.scenes.filter((s) => !s.from_server && !s.from_pack && s.turns.length && (speaker(s.told_by)?.consent?.document || s.source?.type === "archive"));
+    if (!mine.length) return toast("No scenes to put in a pack yet. Scenes need a speaker who agreed to documentation.");
+    const files = [], paths = {}, scenePaths = [], noShare = new Set();
+    const keep = async (id) => {
+      if (!id) return undefined; if (paths[id]) return paths[id];
+      const a = await store.get("audio", id); if (!a) return undefined;
+      const path = `audio/${id}.${extOf(a.mime)}`; files.push({ name: path, data: a.blob }); return (paths[id] = path);
+    };
+    for (const s of mine) {
+      const sp = speaker(s.told_by), c = sp?.consent || {};
+      if (!c.share) noShare.add(creditOf(s.told_by));
+      const turns = []; for (const t of s.turns) turns.push({ speaker: t.speaker, text: t.text, translation: t.translation, ...(t.audio && (await keep(t.audio)) ? { audio: paths[t.audio] } : {}) });
+      const words = {}; for (const [k, w] of Object.entries(s.words || {})) { const { note_audio, by, ...rest } = w; words[k] = { ...rest, ...(note_audio && (await keep(note_audio)) ? { note_audio: paths[note_audio] } : {}) }; }
+      const scene = { id: s.id, date: s.date, title: s.title, setting: s.setting, tier: s.tier, speakers: s.speakers, turns, words, curiosity: s.curiosity,
+        access: s.access, ...(s.season ? { season: s.season } : {}), variety: s.variety, orthography: s.orthography, ...(s.source ? { source: s.source } : {}),
+        credit: { told: creditOf(s.told_by), written: s.written_by || "", checked: s.checked ? { by: creditOf(s.checked.by), date: s.checked.date } : null,
+          consent: { improve: !!c.improve, document: !!c.document, train: !!c.train, share: !!c.share } } };
+      const file = `scenes/${s.id}.json`; files.push({ name: file, data: JSON.stringify(scene, null, 1) }); scenePaths.push(file);
+    }
+    const m = { ...packToData(PACK), scenes: scenePaths, samples: [], exported: new Date().toISOString().slice(0, 10), generator: "Serambi (Enseña Común)" };
+    files.unshift({ name: "pack.json", data: JSON.stringify(m, null, 1) },
+      { name: "README.txt", data: `Language pack: ${PACK.name}\r\nFormat: ${FORMAT} version ${VERSION}.\r\nscenes/ holds each scene; audio/ holds the recordings. Each scene says, under credit.consent, what its speaker agreed to: improve (testing the tool), document (keeping recordings), train (training a model), share (leaving the project). Tools that read this pack must follow it.\r\nThe community decides where this file goes. ${noShare.size ? `Not agreed to sharing outside the project: ${[...noShare].join(", ")}.` : ""}\r\n` });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(await zip(files)); a.download = `pack-${PACK.id}-${m.exported}.zip`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    toast(`Exported ${mine.length} scene${mine.length === 1 ? "" : "s"}.${noShare.size ? ` ${[...noShare].join(", ")} ${noShare.size > 1 ? "have" : "has"} not agreed to sharing outside the project. Keep this file within it.` : ""}`, noShare.size ? 9000 : 4000);
+  }
+  async function importPack(file) {
+    const f = await unzip(file), pj = f["pack.json"];
+    if (!pj) throw new Error("That zip has no pack.json. It is not a language pack.");
+    const m = JSON.parse(await pj.text());
+    if (m.format !== FORMAT) throw new Error("That zip is not a language pack.");
+    if (m.version > VERSION) throw new Error(`That pack is version ${m.version}; this app reads version ${VERSION}.`);
+    if (m.id !== PACK.id) throw new Error(`That pack is for another language (${m.name || m.id}). Open that pack first.`);
+    let n = 0, lines = 0;
+    for (const sp of m.scenes || []) {
+      const s = JSON.parse(await f[sp].text()), c = s.credit || {}, now = new Date().toISOString();
+      const ids = {}; const take = async (path) => { if (!path || !f[path]) return null; if (ids[path]) return ids[path]; const id = `a-${s.id}-${Object.keys(ids).length + 1}`; ids[path] = id; await store.put("audio", { id, scene_id: s.id, blob: f[path], mime: f[path].type || "audio/webm" }); return id; };
+      const turns = []; for (const t of s.turns || []) turns.push({ speaker: t.speaker, text: t.text || "", translation: t.translation || "", audio: await take(t.audio) });
+      const words = {}; for (const [k, w] of Object.entries(s.words || {})) words[k] = { ...w, note_audio: await take(w.note_audio) };
+      await store.put("scenes", { id: s.id, lang: PACK.id, date: s.date || now.slice(0, 10), title: s.title, situation: s.title, setting: s.setting || "", tier: s.tier || "from a pack", speakers: s.speakers, turns, words, curiosity: s.curiosity || { title: "", body: "" },
+        source: s.source, access: s.access || PACK.defaultAccess, season: s.season, orthography: s.orthography, variety: s.variety,
+        told_by: `ext:${c.told || "a speaker"}`, written_by: c.written || "", checked: c.checked ? { by: `ext:${c.checked.by || c.told || ""}`, date: c.checked.date } : null,
+        from_pack: true, consent: c.consent || null, created: now, updated: now });
+      n++; lines += turns.length;
+    }
+    await refresh(); ctx.onScenesChanged?.(); ctx.rerender();
+    toast(`Added ${n} scene${n === 1 ? "" : "s"} (${lines} lines) from the pack.`, 5000);
+  }
+
   // ---------- events ----------
   document.addEventListener("click", async (ev) => {
     const b = ev.target.closest("[data-r]"); if (!b) return;
@@ -447,6 +502,8 @@ export function initRecord(ctx) {
           await sync.withdraw(PACK.id, sc); await refresh(); ctx.onScenesChanged?.(); toast("Withdrawn."); return ctx.rerender();
         }
         case "importPick": return document.getElementById("r-import")?.click();
+        case "packExport": return exportPack();
+        case "packPick": return document.getElementById("r-packfile")?.click();
         case "delScene": {
           const sc = await store.get("scenes", b.dataset.id);
           if (!confirm(`Delete "${sc.title}" and all its recordings from this device?`)) return;
@@ -512,6 +569,7 @@ export function initRecord(ctx) {
   });
   document.addEventListener("change", (ev) => {
     if (ev.target.name === "nextpart") R.next = ev.target.value;
+    if (ev.target.id === "r-packfile" && ev.target.files[0]) { importPack(ev.target.files[0]).catch((e) => toast(e.message, 7000)); ev.target.value = ""; return; }
     if (ev.target.id === "r-import" && ev.target.files[0]) importScene(ev.target.files[0]).catch((e) => toast(e.message, 6000));
     if (ev.target.name === "source" && ev.target.form?.getAttribute("id") === "r-setup") { R.draft.source = ev.target.value; const a = document.getElementById("r-archive"); if (a) a.hidden = ev.target.value !== "archive"; }
     if (ev.target.name === "situation" && ev.target.form?.getAttribute("id") === "r-setup") { const c = document.getElementById("r-custom"); if (c) c.hidden = ev.target.value !== "__custom"; }

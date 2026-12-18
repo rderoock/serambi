@@ -1,0 +1,533 @@
+{
+ "id": "sample-hawker",
+ "date": "sample",
+ "title": "Lunch at a Geylang Serai stall",
+ "setting": "Geylang Serai hawker centre. An older stall owner and a young customer.",
+ "tier": "transactional",
+ "level": 2,
+ "speakers": [
+  {
+   "id": "A",
+   "name": "Pakcik",
+   "role": "stall owner, sixties",
+   "gender": "male"
+  },
+  {
+   "id": "B",
+   "name": "Faiz",
+   "role": "customer, twenties",
+   "gender": "male"
+  }
+ ],
+ "turns": [
+  {
+   "speaker": "A",
+   "text": "Assalamualaikum, nak makan apa, dik?",
+   "translation": "Peace be upon you. What would you like to eat, young man?"
+  },
+  {
+   "speaker": "B",
+   "text": "Waalaikumsalam, pakcik. Mee rebus satu. Jangan pedas sangat, eh.",
+   "translation": "And upon you, uncle. One mee rebus. Not too spicy, okay?"
+  },
+  {
+   "speaker": "A",
+   "text": "Boleh. Minum apa?",
+   "translation": "Sure. Anything to drink?"
+  },
+  {
+   "speaker": "B",
+   "text": "Teh halia panas, kurang manis.",
+   "translation": "Hot ginger tea, less sweet."
+  },
+  {
+   "speaker": "A",
+   "text": "Makan sini ke bungkus?",
+   "translation": "Eating here or takeaway?"
+  },
+  {
+   "speaker": "B",
+   "text": "Makan sini. Berapa semua, pakcik?",
+   "translation": "Eating here. How much altogether, uncle?"
+  },
+  {
+   "speaker": "A",
+   "text": "Semua enam dolar setengah.",
+   "translation": "Six fifty altogether."
+  },
+  {
+   "speaker": "B",
+   "text": "Okay. Terima kasih, pakcik.",
+   "translation": "Okay. Thank you, uncle."
+  },
+  {
+   "speaker": "A",
+   "text": "Sama-sama. Duduk dulu, nanti pakcik hantar.",
+   "translation": "You're welcome. Have a seat, I'll bring it over."
+  }
+ ],
+ "words": {
+  "assalamualaikum": {
+   "root": "assalamualaikum",
+   "affixes": [],
+   "formation": "Fixed greeting borrowed whole.",
+   "gloss": "peace be upon you",
+   "origin": {
+    "layer": "Arabic",
+    "detail": "as-salāmu ʿalaykum",
+    "confidence": "high"
+   },
+   "social": "Muslim greeting; signals shared community, natural from an elder to a Malay customer."
+  },
+  "nak": {
+   "root": "hendak",
+   "affixes": [],
+   "formation": "Spoken clipping of hendak.",
+   "gloss": "want (to)",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": "Everyday spoken form; hendak sounds bookish."
+  },
+  "makan": {
+   "root": "makan",
+   "affixes": [],
+   "formation": "",
+   "gloss": "eat",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "Proto-Austronesian *kaen 'eat' with the old verb prefix m-",
+    "confidence": "high"
+   },
+   "social": ""
+  },
+  "apa": {
+   "root": "apa",
+   "affixes": [],
+   "formation": "",
+   "gloss": "what",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay question word",
+    "confidence": "high"
+   },
+   "social": ""
+  },
+  "dik": {
+   "root": "adik",
+   "affixes": [],
+   "formation": "Clipped address form of adik.",
+   "gloss": "younger sibling; used for any younger person",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native kinship term",
+    "confidence": "high"
+   },
+   "social": "Addresses a stranger as a younger family member; warm, and marks the speaker as older."
+  },
+  "waalaikumsalam": {
+   "root": "waalaikumsalam",
+   "affixes": [],
+   "formation": "Fixed reply borrowed whole.",
+   "gloss": "and upon you be peace",
+   "origin": {
+    "layer": "Arabic",
+    "detail": "wa-ʿalaykum as-salām",
+    "confidence": "high"
+   },
+   "social": "The expected reply; skipping it would be noticeably rude."
+  },
+  "pakcik": {
+   "root": "pakcik",
+   "affixes": [],
+   "formation": "Compound of (ba)pak 'father' + (ke)cik 'small': 'little father'.",
+   "gloss": "uncle; polite address for an older man",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "bapak + kecik/kecil",
+    "confidence": "high"
+   },
+   "social": "Default respectful address for an older man you don't know."
+  },
+  "mee": {
+   "root": "mee",
+   "affixes": [],
+   "formation": "",
+   "gloss": "noodles",
+   "origin": {
+    "layer": "Hokkien",
+    "detail": "mī 'noodles'",
+    "confidence": "high"
+   },
+   "social": "",
+   "variety": "Singapore spelling; standard Malay writes mi."
+  },
+  "rebus": {
+   "root": "rebus",
+   "affixes": [],
+   "formation": "",
+   "gloss": "boiled",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": ""
+  },
+  "satu": {
+   "root": "satu",
+   "affixes": [],
+   "formation": "",
+   "gloss": "one",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native numeral",
+    "confidence": "high"
+   },
+   "social": ""
+  },
+  "jangan": {
+   "root": "jangan",
+   "affixes": [],
+   "formation": "",
+   "gloss": "don't",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": ""
+  },
+  "pedas": {
+   "root": "pedas",
+   "affixes": [],
+   "formation": "",
+   "gloss": "spicy",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": ""
+  },
+  "sangat": {
+   "root": "sangat",
+   "affixes": [],
+   "formation": "",
+   "gloss": "very, too",
+   "origin": {
+    "layer": "Unknown",
+    "detail": "",
+    "confidence": "low"
+   },
+   "social": ""
+  },
+  "eh": {
+   "root": "eh",
+   "affixes": [],
+   "formation": "",
+   "gloss": "particle softening a request",
+   "origin": {
+    "layer": "Other",
+    "detail": "discourse particle",
+    "confidence": "medium"
+   },
+   "social": "Softens the instruction so it doesn't sound like an order to an elder."
+  },
+  "boleh": {
+   "root": "boleh",
+   "affixes": [],
+   "formation": "",
+   "gloss": "can; sure",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": "On its own works as 'sure, no problem'."
+  },
+  "minum": {
+   "root": "minum",
+   "affixes": [],
+   "formation": "",
+   "gloss": "drink",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "Proto-Austronesian *inum 'drink', with m-",
+    "confidence": "medium"
+   },
+   "social": ""
+  },
+  "teh": {
+   "root": "teh",
+   "affixes": [],
+   "formation": "",
+   "gloss": "tea",
+   "origin": {
+    "layer": "Hokkien",
+    "detail": "tê 'tea'",
+    "confidence": "high"
+   },
+   "social": ""
+  },
+  "halia": {
+   "root": "halia",
+   "affixes": [],
+   "formation": "",
+   "gloss": "ginger",
+   "origin": {
+    "layer": "Unknown",
+    "detail": "",
+    "confidence": "low"
+   },
+   "social": ""
+  },
+  "panas": {
+   "root": "panas",
+   "affixes": [],
+   "formation": "",
+   "gloss": "hot",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "Proto-Austronesian *panas 'heat'",
+    "confidence": "high"
+   },
+   "social": ""
+  },
+  "kurang": {
+   "root": "kurang",
+   "affixes": [],
+   "formation": "",
+   "gloss": "less",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": "Kurang manis is the standard way to order drinks with less sugar."
+  },
+  "manis": {
+   "root": "manis",
+   "affixes": [],
+   "formation": "",
+   "gloss": "sweet",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": ""
+  },
+  "sini": {
+   "root": "sini",
+   "affixes": [],
+   "formation": "",
+   "gloss": "here",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native deictic; pairs with situ 'there' and sana 'over there'",
+    "confidence": "high"
+   },
+   "social": ""
+  },
+  "ke": {
+   "root": "ke",
+   "affixes": [],
+   "formation": "Spoken question particle, related to formal -kah.",
+   "gloss": "or (in a question)",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native particle",
+    "confidence": "medium"
+   },
+   "social": "Colloquial; formal Malay would use atau or -kah.",
+   "variety": "Shared with Malaysian colloquial speech; Indonesian would use atau or -kah instead."
+  },
+  "bungkus": {
+   "root": "bungkus",
+   "affixes": [],
+   "formation": "",
+   "gloss": "wrap; takeaway",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": "Literally 'wrap'; the everyday word for takeaway."
+  },
+  "berapa": {
+   "root": "berapa",
+   "affixes": [],
+   "formation": "Treated as one word today.",
+   "gloss": "how much, how many",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": ""
+  },
+  "semua": {
+   "root": "semua",
+   "affixes": [],
+   "formation": "",
+   "gloss": "all, altogether",
+   "origin": {
+    "layer": "Sanskrit",
+    "detail": "often traced to samūha 'collection'",
+    "confidence": "low"
+   },
+   "social": ""
+  },
+  "enam": {
+   "root": "enam",
+   "affixes": [],
+   "formation": "",
+   "gloss": "six",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "Proto-Austronesian *enem 'six'",
+    "confidence": "high"
+   },
+   "social": ""
+  },
+  "dolar": {
+   "root": "dolar",
+   "affixes": [],
+   "formation": "",
+   "gloss": "dollar",
+   "origin": {
+    "layer": "English",
+    "detail": "dollar",
+    "confidence": "high"
+   },
+   "social": "",
+   "variety": "Singapore currency word; Malaysian speakers would say ringgit."
+  },
+  "setengah": {
+   "root": "tengah",
+   "affixes": [
+    "se-"
+   ],
+   "formation": "se- 'one' + tengah 'middle': 'one half'.",
+   "gloss": "half",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "high"
+   },
+   "social": ""
+  },
+  "okay": {
+   "root": "okay",
+   "affixes": [],
+   "formation": "",
+   "gloss": "okay",
+   "origin": {
+    "layer": "English",
+    "detail": "okay",
+    "confidence": "high"
+   },
+   "social": "Ordinary code-switch in everyday speech.",
+   "variety": "English switches like this are especially frequent in Singapore Malay."
+  },
+  "terima": {
+   "root": "terima",
+   "affixes": [],
+   "formation": "",
+   "gloss": "receive",
+   "origin": {
+    "layer": "Unknown",
+    "detail": "",
+    "confidence": "low"
+   },
+   "social": ""
+  },
+  "kasih": {
+   "root": "kasih",
+   "affixes": [],
+   "formation": "Terima kasih is literally 'receive affection'.",
+   "gloss": "affection, love",
+   "origin": {
+    "layer": "Unknown",
+    "detail": "",
+    "confidence": "low"
+   },
+   "social": ""
+  },
+  "sama-sama": {
+   "root": "sama",
+   "affixes": [
+    "REDUP"
+   ],
+   "formation": "Reduplication of sama 'same': 'same to you, likewise'.",
+   "gloss": "you're welcome",
+   "origin": {
+    "layer": "Sanskrit",
+    "detail": "sama 'same, equal'",
+    "confidence": "medium"
+   },
+   "social": ""
+  },
+  "duduk": {
+   "root": "duduk",
+   "affixes": [],
+   "formation": "",
+   "gloss": "sit",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": ""
+  },
+  "dulu": {
+   "root": "dahulu",
+   "affixes": [],
+   "formation": "Spoken clipping of dahulu 'before, first'.",
+   "gloss": "first, for now",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": "Softens a command: duduk dulu is 'sit for now', not a bare 'sit'."
+  },
+  "nanti": {
+   "root": "nanti",
+   "affixes": [],
+   "formation": "",
+   "gloss": "later, in a moment",
+   "origin": {
+    "layer": "Austronesian",
+    "detail": "native Malay",
+    "confidence": "medium"
+   },
+   "social": ""
+  },
+  "hantar": {
+   "root": "hantar",
+   "affixes": [],
+   "formation": "",
+   "gloss": "send, bring over",
+   "origin": {
+    "layer": "Unknown",
+    "detail": "",
+    "confidence": "low"
+   },
+   "social": ""
+  }
+ },
+ "curiosity": {
+  "title": "Why the uncle calls himself 'pakcik'",
+  "body": "In 'nanti pakcik hantar' the stall owner refers to himself in the third person, by kinship term, instead of saying saya or aku. Malay speakers often avoid bare pronouns with people of a different age, because every pronoun fixes a relationship: aku is intimate, saya is neutral but distant, kamu can sound like talking down. Kinship terms solve the problem by placing both people in a fictive family. He is pakcik, the customer is dik, and the age hierarchy is built into how they refer to each other. The customer answers in kind with pakcik. The pronoun system is a map of social relationships, and you choose your position on it every time you speak."
+ },
+ "target_roots": [
+  "makan",
+  "minum",
+  "tengah",
+  "sama"
+ ]
+}

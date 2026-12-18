@@ -1,15 +1,25 @@
 #!/usr/bin/env node
-// Checks a language pack before anyone uses it:  node local/check-pack.mjs <pack id>   (ids are in lang/index.js)
+// Checks a language pack before anyone uses it:
+//   node local/check-pack.mjs <pack id>        a pack built into the app (ids are in lang/index.js)
+//   node local/check-pack.mjs <folder>         a pack as plain data (docs/PACK-FORMAT.md), e.g. packs/ms-sg
 // Errors must be fixed. Warnings are things the community should decide on purpose.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PACKS } from "../lang/index.js";
+import { packFromData } from "../lang/pack-data.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const id = process.argv[2];
-if (!id || !PACKS[id]) { console.error(`Usage: node local/check-pack.mjs <pack id>\nPacks: ${Object.keys(PACKS).join(", ")}`); process.exit(2); }
-const P = await PACKS[id].load();
+const isFolder = !!id && existsSync(join(id, "pack.json"));
+if (!id || (!PACKS[id] && !isFolder)) { console.error(`Usage: node local/check-pack.mjs <pack id or folder>\nPacks: ${Object.keys(PACKS).join(", ")}`); process.exit(2); }
+let P, label, files = root;   // files: where recording paths are relative to
+if (isFolder) {
+  files = id; label = id;
+  const read = (p) => JSON.parse(readFileSync(join(id, p), "utf8"));
+  try { const m = read("pack.json"); P = packFromData(m, { samples: (m.samples || []).map(read), scenes: (m.scenes || []).map(read) }); }
+  catch (e) { console.error(`ERROR  ${e.message}`); process.exit(1); }
+} else { P = await PACKS[id].load(); label = PACKS[id].label; }
 const errors = [], warns = [];
 const err = (m) => errors.push(m), warn = (m) => warns.push(m);
 const norm = (w) => w.toLowerCase().replace(/’/g, "'");
@@ -18,7 +28,7 @@ const tokens = (t) => (t.match(/[\p{L}\p{M}'’]+(?:-[\p{L}\p{M}'’]+)*/gu) || 
 for (const k of ["name", "learner", "styleGuide"]) if (!String(P[k] || "").trim()) err(`${k} is empty`);
 if (!P.originLayers?.includes("Unknown")) err(`originLayers must include "Unknown"`);
 if (!P.ladder?.length || !P.ladder.every((t) => t.tier && t.situations?.length)) err("ladder needs at least one tier with at least one situation");
-const scenes = [P.sample, ...(P.scenes || [])].filter(Boolean);
+const scenes = [...(P.samples?.length ? P.samples : [P.sample]), ...(P.scenes || [])].filter(Boolean);
 if (!scenes.length) err("the pack has no scenes (set `sample` or add to `scenes`)");
 
 // Anything still marked FILL IN
@@ -39,13 +49,13 @@ for (const s of scenes) {
     if (!ids.has(t.speaker)) err(`${where}, turn ${i + 1}: speaker "${t.speaker}" is not in the cast`);
     if (!t.text?.trim()) err(`${where}, turn ${i + 1}: no text`);
     if (!t.translation?.trim()) warn(`${where}, turn ${i + 1}: no translation`);
-    if (t.audio) { if (!existsSync(join(root, t.audio))) err(`${where}, turn ${i + 1}: audio file not found: ${t.audio}`); } else noAudio++;
+    if (t.audio) { if (!existsSync(join(files, t.audio))) err(`${where}, turn ${i + 1}: audio file not found: ${t.audio}`); } else noAudio++;
   }
   if (noAudio && !P.voice.locales.length) warn(`${where}: ${noAudio} line${noAudio > 1 ? "s have" : " has"} no recording and the pack has no synthetic voice, so they will be silent`);
   const words = Object.fromEntries(Object.entries(s.words || {}).map(([k, v]) => [norm(k), v]));
   for (const [w, v] of Object.entries(words)) {
     if (!v.gloss) err(`${where}: "${w}" has no gloss`);
-    if (v.note_audio && !existsSync(join(root, v.note_audio))) err(`${where}: "${w}" explanation audio not found: ${v.note_audio}`);
+    if (v.note_audio && !existsSync(join(files, v.note_audio))) err(`${where}: "${w}" explanation audio not found: ${v.note_audio}`);
     if (v.origin && !P.originLayers.includes(v.origin.layer)) err(`${where}: "${w}" has origin layer "${v.origin.layer}", not in originLayers`);
   }
   if (s.credit && !s.credit.checked) warn(`${where}: not yet confirmed by ${s.credit.told}`);
@@ -64,7 +74,7 @@ if (c.modelWritesLanguage) warn("a model will write scenes and play parts in thi
 if (c.modelAnalyses) warn("a model will guess at roots and origins for words no one analysed. Treat them as unverified");
 if (c.ask) warn("the Ask chat answers from the model's memory, not from the community");
 
-console.log(`${PACKS[id].label} (${id}): ${scenes.length} scene${scenes.length === 1 ? "" : "s"}, status ${c.status}`);
+console.log(`${label} (${id}): ${scenes.length} scene${scenes.length === 1 ? "" : "s"}, status ${c.status}`);
 for (const e of errors) console.log(`  ERROR  ${e}`);
 for (const w of warns) console.log(`  warn   ${w}`);
 if (!errors.length && !warns.length) console.log("  ok");
