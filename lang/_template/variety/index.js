@@ -28,7 +28,8 @@ export default {
 
   // Who may see a shared recording. The community server enforces these; the steward's people.json lists who
   // holds each level. Add family, clan, gender or ceremonial levels as the community's protocols need.
-  // Local Contexts Traditional Knowledge labels can be named in the label.
+  // Local Contexts Traditional Knowledge labels can be named in the label. If the community also uses Mukurtu,
+  // add mukurtu: "the cultural protocol's name there", and Export for Mukurtu fills it in.
   access: [
     { id: "public", label: "Anyone" },
     { id: "community", label: "Community members" },

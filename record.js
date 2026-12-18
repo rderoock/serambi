@@ -4,6 +4,8 @@ import * as store from "./engine/store.js";
 import { createRecorder } from "./engine/recorder.js";
 import { palette, paletteChars, nfc } from "./engine/palette.js";
 import * as sync from "./engine/sync.js";
+import { parseCSV, toCSV } from "./engine/csv.js";
+import { zip } from "./engine/zip.js";
 
 const WORD_RE = /[\p{L}\p{M}'’]+(?:-[\p{L}\p{M}'’]+)*/gu;
 const norm = (w) => w.toLowerCase().replace(/’/g, "'");
@@ -201,12 +203,123 @@ export function initRecord(ctx) {
       <div class="controls tight">${s.from_server ? "" : `<button class="link" data-r="open" data-id="${esc(s.id)}">Open</button><button class="link" data-r="export" data-id="${esc(s.id)}">Export</button>`}${s.from_server || s.shared_at ? `<button class="link danger" data-r="withdraw" data-id="${esc(s.id)}">Withdraw from server</button>` : ""}${s.from_server ? "" : `<button class="link danger" data-r="delScene" data-id="${esc(s.id)}">Delete</button>`}</div></li>`).join("");
     return `${serverSection()}<h4>Scenes recorded with speakers</h4>
       ${items ? `<ul class="history">${items}</ul>` : `<p class="empty">None yet.</p>`}
-      <div class="controls"><button data-r="importPick">Import a scene</button></div>
+      <div class="controls"><button data-r="importPick">Import a scene</button><button data-r="bulk">Import recordings from a spreadsheet</button><button data-r="mukurtu">Export for Mukurtu</button></div>
       <input type="file" id="r-import" accept="application/json" hidden>`;
   }
 
+  // ---------- bulk import (archive spreadsheets, Mukurtu exports) ----------
+  // A spreadsheet with one row per line, and the recordings it names. Rows sharing a scene column become one scene.
+  const FIELDS = [
+    ["scene", "Scene or item (rows with the same value become one scene)", /scene|title|item|story|digital heritage/i],
+    ["text", "The line, as said (required)", /transcri|text|line|utterance|original/i],
+    ["translation", `Translation into ${PACK.glossLanguage}`, /transl|english|espa|gloss|meaning/i],
+    ["audio", "Recording file name", /file|media|audio|recording|wav|mp3/i],
+    ["speaker", "Who says the line", /speaker|creator|narrator|consultant|voice/i],
+    ["citation", "Archive citation", /citation|source|identifier|call|collection|archive/i],
+    ["order", "Line order", /order|seq|number|line ?no|index/i],
+  ];
+  function renderBulk() {
+    const B = R.bulk || {};
+    if (!B.rows) return `<h1>Import recordings</h1>
+      <p class="setting">Bring in recordings described in a spreadsheet: an archive's catalogue, a linguist's notes, or a Mukurtu export. One row per line; rows that share a scene or item become one scene. Nothing is shared by importing, and each scene still has to be checked.</p>
+      <form id="r-bulk1" class="card">
+        <label>Spreadsheet (CSV) <input type="file" name="csv" accept=".csv,text/csv,text/plain" required></label>
+        <label>Recordings it names (optional, choose several) <input type="file" name="audio" accept="audio/*,video/*" multiple></label>
+        <div class="controls"><button type="submit">Next</button><button type="button" data-r="cancel">Cancel</button></div>
+      </form>`;
+    const col = (k) => `<select name="col_${k}"><option value="">(none)</option>${B.header.map((h) => `<option ${B.map[k] === h ? "selected" : ""}>${esc(h)}</option>`).join("")}</select>`;
+    const opts = (list, cur) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("");
+    return `<h1>Import recordings</h1>
+      <p class="sub">${B.rows.length} rows, ${B.files.length} recordings chosen. Say which column holds what.</p>
+      <form id="r-bulk2" class="card">
+        ${FIELDS.map(([k, label]) => `<label>${esc(label)} ${col(k)}</label>`).join("")}
+        <label>Where these come from <select name="source">${opts([["archive", "An archive"], ["speaker", "Speakers, recorded by us"], ["learner", "Learners"]], "archive")}</select></label>
+        <label>Citation for all rows, if there is no column <input name="citation" autocomplete="off" placeholder="collection, who recorded it, year"></label>
+        <label>Who gave permission to use them <input name="permission" autocomplete="off"></label>
+        ${PACK.varieties.length ? `<label>Variety <select name="variety">${opts(PACK.varieties.map((x) => [x, x]))}</select></label>` : ""}
+        <label>Who may hear them, if shared <select name="access">${opts(PACK.access.map((a) => [a.id, a.label]), PACK.defaultAccess)}</select></label>
+        <div class="controls"><button type="submit">Import</button><button type="button" data-r="cancel">Cancel</button></div>
+      </form>`;
+  }
+  async function bulkRead(fd) {
+    const csv = fd.get("csv"); if (!csv?.size) throw new Error("Choose the spreadsheet.");
+    const { header, rows } = parseCSV(await csv.text());
+    if (!header.length || !rows.length) throw new Error("That spreadsheet has no rows.");
+    const map = {};
+    for (const [k, , re] of FIELDS) map[k] = header.find((h) => re.test(h) && !Object.values(map).includes(h)) || "";
+    R.bulk = { header, rows, map, files: fd.getAll("audio").filter((f) => f.size) };
+  }
+  async function bulkImport(fd) {
+    const B = R.bulk, col = (k) => String(fd.get(`col_${k}`) || ""), v = (k) => String(fd.get(k) || "").trim();
+    if (!col("text")) throw new Error("Say which column holds the line.");
+    const type = v("source"), citeAll = v("citation");
+    if (type === "archive" && !col("citation") && !citeAll) throw new Error("Give a citation, as a column or for all rows.");
+    const byName = new Map(B.files.map((f) => [f.name.toLowerCase(), f]));
+    const findFile = (name) => { if (!name) return null; const base = name.split(/[\\/]/).pop().toLowerCase(); return byName.get(base) || [...byName.entries()].find(([k]) => k.replace(/\.[^.]+$/, "") === base.replace(/\.[^.]+$/, ""))?.[1] || null; };
+    const groups = new Map();
+    B.rows.forEach((r, i) => { const key = (col("scene") && r[col("scene")]) || (col("scene") ? `Row ${i + 2}` : "Imported recordings"); (groups.get(key) || groups.set(key, []).get(key)).push(r); });
+    let scenes = 0, lines = 0, matched = 0; const missing = [];
+    for (const [title, rows] of groups) {
+      if (col("order")) rows.sort((a, b) => Number(a[col("order")]) - Number(b[col("order")]));
+      const names = [...new Set(rows.map((r) => (col("speaker") && r[col("speaker")]) || "").filter(Boolean))];
+      const ids = Object.fromEntries(names.map((n, i) => [n, String.fromCharCode(65 + (i % 26)) + (i >= 26 ? i : "")]));
+      const now = new Date().toISOString(), id = uid("rs"), turns = [];
+      for (const r of rows) {
+        const text = nfc(r[col("text")] || ""); if (!text) continue;
+        let audio = null; const f = findFile(col("audio") && r[col("audio")]);
+        if (f) { audio = `a-imp-${uid("x")}`; await store.put("audio", { id: audio, scene_id: id, blob: f, mime: f.type || "audio/mpeg" }); matched++; }
+        else if (col("audio") && r[col("audio")]) missing.push(r[col("audio")]);
+        turns.push({ speaker: ids[col("speaker") && r[col("speaker")]] || "A", text, translation: col("translation") ? r[col("translation")] || "" : "", audio });
+      }
+      if (!turns.length) continue;
+      const citation = (col("citation") && rows[0][col("citation")]) || citeAll;
+      await store.put("scenes", { id, lang: PACK.id, date: now.slice(0, 10), title, situation: title, setting: "", tier: "imported",
+        speakers: names.length ? names.map((n) => ({ id: ids[n], name: n, role: "" })) : [{ id: "A", name: type === "archive" ? "Recording" : "Speaker", role: "" }],
+        turns, words: {}, curiosity: { title: "", body: "" }, source: { type, citation, permission: v("permission") },
+        orthography: PACK.orthographies[0]?.id || "", access: v("access") || PACK.defaultAccess, variety: v("variety") || PACK.shortName,
+        told_by: `ext:${names[0] || citation || "an archive"}`, written_by: "", checked: null, imported: true, created: now, updated: now });
+      scenes++; lines += turns.length;
+    }
+    R.bulk = null; R.stage = null; await refresh(); ctx.onScenesChanged?.();
+    toast(`Imported ${scenes} scene${scenes === 1 ? "" : "s"}, ${lines} lines, ${matched} recordings.${missing.length ? ` ${missing.length} named recordings were not among the files chosen.` : ""} Each scene needs checking before learners see it.`, 9000);
+    ctx.rerender();
+  }
+
+  // ---------- export for Mukurtu ----------
+  // Confirmed scenes as Mukurtu import sheets plus the recordings, in one ZIP. Column names follow Mukurtu's
+  // field labels; each site's exact template is at /admin/import/format, so the steward checks them there.
+  async function exportMukurtu() {
+    const scenes = R.scenes.filter((s) => s.checked && !s.from_server);
+    if (!scenes.length) return toast("No confirmed scenes to export yet.");
+    const protocol = (id) => PACK.access.find((a) => a.id === id)?.mukurtu || "";
+    const files = [], media = [], items = [];
+    for (const s of scenes) {
+      const names = [];
+      for (const [i, t] of s.turns.entries()) {
+        if (!t.audio) continue;
+        const a = await store.get("audio", t.audio); if (!a) continue;
+        const ext = (a.mime.split("/")[1] || "webm").split(";")[0];
+        const name = `${s.id}-${String(i + 1).padStart(2, "0")}.${ext}`;
+        files.push({ name: `media/${name}`, data: a.blob }); names.push(name);
+        media.push({ "Name": `${s.title}, line ${i + 1}`, "Media file": name, "Transcription": t.text, "Cultural Protocols > Protocols": protocol(s.access), "Cultural Protocols > Sharing Setting": "any" });
+      }
+      const transcript = s.turns.map((t) => `${s.speakers.find((p) => p.id === t.speaker)?.name || t.speaker}: ${t.text}${t.translation ? ` (${t.translation})` : ""}`).join("\n");
+      items.push({ "Title": s.title, "Summary": s.setting || s.situation || "", "Description": transcript,
+        "Creator": creditOf(s.told_by), "Contributor": s.written_by || "", "Language": PACK.name, "Source": s.source?.citation || "",
+        "Media assets": names.join(";"), "Cultural Protocols > Protocols": protocol(s.access), "Cultural Protocols > Sharing Setting": "any", "Serambi access level": s.access || "" });
+    }
+    const mHead = ["Name", "Media file", "Transcription", "Cultural Protocols > Protocols", "Cultural Protocols > Sharing Setting"];
+    const iHead = ["Title", "Summary", "Description", "Creator", "Contributor", "Language", "Source", "Media assets", "Cultural Protocols > Protocols", "Cultural Protocols > Sharing Setting", "Serambi access level"];
+    files.push({ name: "audio-media.csv", data: toCSV(mHead, media) }, { name: "digital-heritage-items.csv", data: toCSV(iHead, items) },
+      { name: "README.txt", data: `Scenes from Serambi (Enseña Común) for import into Mukurtu.\r\n\r\nImport audio-media.csv with the files in media/ first, then digital-heritage-items.csv.\r\nColumn names follow Mukurtu's field labels. Your site's exact template is under Dashboard > Import format information (/admin/import/format); rename columns there if they differ.\r\nCultural protocols come from the language pack (access levels with a "mukurtu" name). Rows with an empty protocol need one before import.\r\nOnly scenes confirmed by their speaker or checked against their source are included.\r\n` });
+    const blob = await zip(files), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `mukurtu-${PACK.id}-${new Date().toISOString().slice(0, 10)}.zip`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    toast(`Exported ${scenes.length} scene${scenes.length === 1 ? "" : "s"} for Mukurtu.`);
+  }
+
   function render() {
-    return { setup: renderSetup, lines: renderLines, words: renderWords, readback: renderReadback }[R.stage]();
+    return { setup: renderSetup, lines: renderLines, words: renderWords, readback: renderReadback, bulk: renderBulk }[R.stage]();
   }
 
   // ---------- learners' view ----------
@@ -218,7 +331,7 @@ export function initRecord(ctx) {
     const url = async (id) => { const a = id && await store.get("audio", id); if (!a) return undefined; const u = URL.createObjectURL(a.blob); urls.push(u); return u; };
     const out = [];
     for (const s of R.scenes) {
-      if (s.turns.length < 2 || !sync.visibleHere(s)) continue;
+      if (s.turns.length < (s.source?.type === "archive" ? 1 : 2) || !sync.visibleHere(s)) continue;
       const turns = []; for (const t of s.turns) turns.push({ ...t, audio: await url(t.audio) });
       const words = {}; for (const [k, w] of Object.entries(s.words)) words[k] = { ...w, note_audio: await url(w.note_audio) };
       out.push({ ...s, turns, words, recorded: true, credit: { told: creditOf(s.told_by), written: s.written_by, source: s.source, shared_by: s.from_server ? s.shared_by_name : "",  checked: s.checked ? { by: creditOf(s.checked.by), date: s.checked.date } : null } });
@@ -254,8 +367,8 @@ export function initRecord(ctx) {
     try {
       switch (b.dataset.r) {
         case "new": await refresh(); R.stage = "setup"; R.draft = {}; return ctx.rerender();
-        case "cancel": if (rec.recording) await rec.stop(); rec.clear(); R.stage = null; R.scene = null; R.line = null; R.word = null; R.draft = {}; await refresh(); return ctx.rerender();
-        case "open": R.scene = await store.get("scenes", b.dataset.id); R.stage = R.scene.turns.length >= 2 ? "readback" : "lines"; R.line = null; R.draft = {}; return ctx.rerender();
+        case "cancel": if (rec.recording) await rec.stop(); rec.clear(); R.bulk = null; R.stage = null; R.scene = null; R.line = null; R.word = null; R.draft = {}; await refresh(); return ctx.rerender();
+        case "open": R.scene = await store.get("scenes", b.dataset.id); R.stage = R.scene.turns.length >= 2 || R.scene.imported ? "readback" : "lines"; R.line = null; R.draft = {}; return ctx.rerender();
         case "stage": {
           if (R.stage === "words") await saveNotice();
           if (rec.recording) await rec.stop(); rec.clear(); R.line = null; R.word = null; R.draft = {}; R.stage = b.dataset.s; window.scrollTo(0, 0); return ctx.rerender();
@@ -284,6 +397,8 @@ export function initRecord(ctx) {
           await saveScene(false); toast("Confirmed. Learners see it under Past scenes."); return ctx.rerender();
         }
         case "export": return exportScene(b.dataset.id);
+        case "bulk": R.bulk = null; R.stage = "bulk"; return ctx.rerender();
+        case "mukurtu": return exportMukurtu();
         case "sync": {
           b.disabled = true; toast("Syncing…");
           const r = await sync.sync(PACK.id, creditOf);
@@ -314,10 +429,12 @@ export function initRecord(ctx) {
 
   document.addEventListener("submit", async (ev) => {
     const f = ev.target, id = f.getAttribute("id");
-    if (!["r-setup", "r-line", "r-word", "r-notice", "r-join"].includes(id)) return;
+    if (!["r-setup", "r-line", "r-word", "r-notice", "r-join", "r-bulk1", "r-bulk2"].includes(id)) return;
     ev.preventDefault();
     const fd = new FormData(f), v = (k) => String(fd.get(k) || "").trim();
     try {
+      if (id === "r-bulk1") { await bulkRead(new FormData(f)); return ctx.rerender(); }
+      if (id === "r-bulk2") return bulkImport(new FormData(f));
       if (id === "r-join") {
         const me = await sync.join(v("url"), v("code"));
         toast(`Joined as ${me.name || "you"}.`); return ctx.rerender();

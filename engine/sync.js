@@ -39,7 +39,7 @@ export async function sync(lang, creditOf) {
   // Push: confirmed scenes made on this phone, and Teach sessions (kept for stewards only).
   const items = [];
   for (const s of await store.all("scenes")) {
-    if (s.lang !== lang || s.from_server || !s.checked || s.turns.length < 2) continue;
+    if (s.lang !== lang || s.from_server || !s.checked || !s.turns.length) continue;
     if (s.shared_at && s.shared_at >= s.updated) continue;
     const audio = {};
     for (const id of store.sceneAudioIds(s)) { const a = await store.get("audio", id); if (a) audio[id] = { mime: a.mime, b64: await store.blobToB64(a.blob) }; }
