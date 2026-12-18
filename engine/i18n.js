@@ -113,7 +113,9 @@ const ES = {
   "Record or write what the speaker said.": "Graba o escribe lo que dijo el hablante.", "Record or write the speaker's version.": "Graba o escribe la versión del hablante.",
   "● Record their version": "● Grabar su versión", "How would they say it?": "¿Cómo lo diría?",
   "What should it have been? (optional)": "¿Cómo debió ser? (opcional)", "What did they say?": "¿Qué dijo?", "Person 1": "Persona 1", "Person 2": "Persona 2",
-  "Hear it": "Escuchar", "recorded with a speaker": "grabada con un hablante", "imported": "importada", "accepted": "aceptada", "corrected": "corregida", "rejected": "rechazada", "elicited": "preguntada", "Reply:": "Respuesta:", "▶︎ Hear it": "▶︎ Escuchar", "Save": "Guardar", "Line": "Línea",
+  "Hear it": "Escuchar", "Finishing the next scene…": "Terminando la siguiente escena…", "Looking at the grammar…": "Revisando la gramática…", "Looking it up…": "Buscando…",
+  "Working…": "Trabajando…", "Writing…": "Escribiendo…", "The new scene is ready under Scene.": "La nueva escena está lista en Escena.",
+  "Grammar notes are ready. Tap Grammar again to see them.": "Las notas de gramática están listas. Toca Gramática otra vez para verlas.", "recorded with a speaker": "grabada con un hablante", "imported": "importada", "accepted": "aceptada", "corrected": "corregida", "rejected": "rechazada", "elicited": "preguntada", "Reply:": "Respuesta:", "▶︎ Hear it": "▶︎ Escuchar", "Save": "Guardar", "Line": "Línea",
   "Language of the app": "Idioma de la aplicación", "this device": "este dispositivo", "the server": "el servidor", "Model provider": "Proveedor del modelo", "Model": "Modelo", "Server URL": "URL del servidor",
   "API key": "Clave de API", "API key (optional)": "Clave de API (opcional)", "On this device": "En este dispositivo",
   "Community or local server": "Servidor comunitario o local", "Anthropic (Claude API)": "Anthropic (API de Claude)",
@@ -235,7 +237,7 @@ Object.assign(ES, Object.fromEntries(Object.entries(months)));
 
 // Text with names or numbers in it.
 const PATTERNS = [
-  [/^Level (\d+)$/, "Nivel $1"], [/^of (\d+)$/, "de $1"], [/^Line (\d+)$/, "Línea $1"], [/^Record line (\d+)$/, "Grabar la línea $1"], [/^Recording (.+)…$/, "Grabando a $1…"],
+  [/^Level (\d+)$/, "Nivel $1"], [/^of (\d+)$/, "de $1"], [/^Line (\d+)$/, "Línea $1"], [/^Looking up (.+)…$/, "Buscando $1…"], [/^Record line (\d+)$/, "Grabar la línea $1"], [/^Recording (.+)…$/, "Grabando a $1…"],
   [/^Ask (.+) how the conversation starts\. Press the red button, let them say the first line, then press it again\.$/, "Pregunta a $1 cómo empieza la conversación. Toca el botón rojo, deja que diga la primera línea y tócalo otra vez."],
   [/^Change line (\d+)$/, "Cambiar la línea $1"],
   [/^(\d+) lines?$/, (m, n) => `${n} ${n === "1" ? "línea" : "líneas"}`],

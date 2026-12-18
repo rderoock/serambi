@@ -46,6 +46,8 @@ const state = {
   heard: {},                      // listen-first: what speech recognition heard for each take
   next: load(KEY.next, null),     // a scene written ahead of time, so "New scene" opens at once
   prefetching: null,              // the promise of the scene being written in the background
+  writing: null,                  // what the scene writer is doing, shown on the Scene page while it works
+  pending: new Set(),             // grammar notes and word lookups being fetched
 };
 // Pilot setup link for remote participants: ?relay=<relay url>&code=<pilot code>[&model=<model>]
 {
@@ -212,22 +214,25 @@ function prefetch() {
 async function generateScene() {
   if (!POLICY.modelWritesLanguage) return toast("This pack's scenes are written by speakers, not by a model.");
   if (!configured()) { toast("Set up a model in Settings first."); return go("settings"); }
-  if (state.busy) return;
-  const lv = level();
-  state.busy = true;
+  if (state.writing) return;
+  const lv = level(), shownBefore = sceneToShow();
+  const work = (msg) => { state.writing = msg; if (state.view === "scene") render(); };
   try {
     let scene = state.next && state.next.level === lv.n ? state.next : null;
-    if (!scene && state.prefetching) { setLoading(`Finishing the next scene…`); scene = await state.prefetching; if (scene?.level !== lv.n) scene = null; }
-    if (!scene) { setLoading(`Writing a level ${lv.n} scene…`); scene = await writeScene(lv, (r) => setLoading(`Starting the model on this device… ${Math.round((r.progress || 0) * 100)}%`)); setLoading(`Writing a level ${lv.n} scene…`); }
+    if (!scene && state.prefetching) { work("Finishing the next scene…"); scene = await state.prefetching; if (scene?.level !== lv.n) scene = null; }
+    if (!scene) { work(`Writing a level ${lv.n} scene…`); scene = await writeScene(lv, (r) => work(`Starting the model on this device… ${Math.round((r.progress || 0) * 100)}%`)); }
     state.next = null; localStorage.removeItem(KEY.next);
+    // Open it only if the learner is still where they were; otherwise it waits under Scene.
+    const stayed = state.view === "scene" && sceneToShow()?.id === shownBefore?.id && !$("#sheet").classList.contains("open");
     scene.date = today();
     state.scenes.unshift(scene);
     state.scenes = state.scenes.slice(0, 40);
     save(KEY.scenes, state.scenes);
-    state.current = scene; state.view = "scene";
+    state.current = scene;
+    if (!stayed) toast("The new scene is ready under Scene.");
   } catch (e) {
     console.error(e); toast(`Couldn't make a scene. ${e.message}`, 8000);
-  } finally { state.busy = false; setLoading(null); render(); prefetch(); }
+  } finally { state.writing = null; render(); prefetch(); }
 }
 
 function setLevel(n) {
@@ -333,7 +338,7 @@ function renderScene() {
   const byId = Object.fromEntries(s.speakers.map((p) => [p.id, p]));
   const needsToday = POLICY.modelWritesLanguage && configured() && !state.scenes.some((x) => x.date === today());
   const draft = POLICY.status === "draft" ? `<div class="banner">Draft pack. Speakers have not reviewed this language yet.</div>` : "";
-  const banner = draft + (!POLICY.modelWritesLanguage ? "" : !configured()
+  const banner = draft + (state.writing ? `<div class="banner working">${HOUSE}<span>${esc(state.writing)}</span></div>` : !POLICY.modelWritesLanguage ? "" : !configured()
     ? `<div class="banner">This is a built-in sample. Set up a model in <a href="#" data-go="settings">Settings</a> and the app will write a new scene each day.</div>`
     : needsToday ? `<div class="banner">No scene yet today. <button class="link" data-action="new">Write today's scene</button></div>` : "");
   const lv = level();
@@ -351,7 +356,7 @@ function renderScene() {
   const turns = s.turns.map((t, i) => {
     const hide = lf && !shown.has(i), key = `${s.id}:${i}`, mine = state.myClips[key], rec = state.sayRec === key;
     return `<div class="turn ${t.speaker === s.speakers[0]?.id ? "left" : "right"}" data-i="${i}">
-      <div class="who">${esc(byId[t.speaker]?.name || t.speaker)} ${playBtn(`data-say="${i}"`, "Play", !!t.audio)}${grammarOk(t) ? ` <button class="link small" data-grammar="${i}">Grammar</button>` : ""}</div>
+      <div class="who">${esc(byId[t.speaker]?.name || t.speaker)} ${playBtn(`data-say="${i}"`, "Play", !!t.audio)}${grammarOk(t) ? ` <button class="link small" data-grammar="${i}" ${state.pending.has(`g:${s.id}:${i}`) ? "disabled" : ""}>${state.pending.has(`g:${s.id}:${i}`) ? `${HOUSE} ` : ""}Grammar</button>` : ""}</div>
       ${hide ? `<div class="line listen">
           <button data-sayit="${i}" class="${rec ? "rec" : ""}">${rec ? "■ Stop" : "● Say it"}</button>
           ${mine ? `<button data-mine="${i}">▶︎ You</button><button data-compare="${i}">Compare</button>` : ""}
@@ -393,7 +398,7 @@ function renderScene() {
       ${pastJoins}
     </section>
     <div class="controls bottom">
-      <button data-action="new" ${configured() ? "" : "disabled"}>${state.next && state.next.level === lv.n ? "Next scene (ready)" : "New scene"}</button>
+      <button data-action="new" ${configured() && !state.writing ? "" : "disabled"}>${state.writing ? `${HOUSE} Writing…` : state.next && state.next.level === lv.n ? "Next scene (ready)" : "New scene"}</button>
     </div>` : ""}`;
 }
 
@@ -528,15 +533,16 @@ async function openAskWord(surface, sentence) {
   if (!info && !POLICY.modelAnalyses) return openSheet(null, surface, { text: sentence });
   if (!info) {
     if (!configured()) { toast("Set up a model in Settings first."); return go("settings"); }
-    if (state.busy) return;
-    state.busy = true; setLoading(`Looking up ${surface}…`);
+    if (state.pending.has(`w:${key}`)) return;
+    state.pending.add(`w:${key}`); showWorking(`Looking up ${surface}…`);
     try {
       const text = await complete(state.settings, { system: wordSystem(PACK), messages: [{ role: "user", content: `Input: ${surface}\nSeen in: ${sentence}` }], maxTokens: 800 });
       const j = extractJSON(text);
       info = j[key] || Object.values(j)[0];
       if (info) { state.askWords[key] = info; save(KEY.askwords, state.askWords); }
     } catch (e) { toast(`Couldn't look that up. ${e.message}`, 6000); }
-    finally { state.busy = false; setLoading(null); }
+    finally { state.pending.delete(`w:${key}`); showWorking(); }
+    if (!info) return;
   }
   openSheet(info, surface, { text: sentence, translation: "", scene: "Ask" });
 }
@@ -662,10 +668,15 @@ async function importData(file) {
 }
 
 // ---------- misc UI ----------
-function setLoading(msg) {
-  const el = $("#loading");
-  if (!msg) return el.classList.remove("open");
-  el.querySelector("p").textContent = msg; el.classList.add("open");
+// A small house that turns while something loads. The app stays usable; nothing is covered.
+const HOUSE = `<svg class="house" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10.5 12 3l10 7.5z" fill="var(--accent-2)"/><path d="M5 10.5v10M10 10.5v6M14 10.5v6M19 10.5v10M4 16.5h16" stroke="var(--ink)" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`;
+// The pill above the bottom bar, for work that isn't shown in place (word lookups, grammar on another screen).
+function showWorking(msg) {
+  const el = $("#working");
+  const n = state.pending.size;
+  if (!n) { el.classList.remove("open"); return; }
+  el.innerHTML = `${HOUSE}<span>${esc(msg || (n > 1 ? "Working…" : [...state.pending][0].startsWith("g:") ? "Looking at the grammar…" : "Looking it up…"))}</span>`;
+  el.classList.add("open");
 }
 function uiLang() { return state.settings.uiLang || ((navigator.language || "").toLowerCase().startsWith("es") ? "es" : "en"); }
 let toastTimer;
@@ -725,15 +736,19 @@ async function openGrammar(i) {
   };
   if (t.grammar) return show(t.grammar);
   if (!POLICY.modelAnalyses || !configured()) return toast("Grammar notes for this line need a model. Set one up in Settings.");
-  setLoading("Looking at the grammar…");
+  const key = `g:${s.id}:${i}`;
+  if (state.pending.has(key)) return;
+  state.pending.add(key); render(); showWorking();
   try {
     const ctx = s.turns.slice(Math.max(0, i - 2), i + 3).map((x) => x.text).join("\n");
     const text = await complete(state.settings, { system: lineGrammarSystem(PACK), maxTokens: 800, messages: [{ role: "user", content: lineGrammarUser(t.text, t.translation || "", ctx) }] });
     t.grammar = extractJSON(text);
     if (state.scenes.includes(s)) save(KEY.scenes, state.scenes);
-    show(t.grammar);
+    // Open it if the learner is still on this scene and nothing else is open.
+    if (state.view === "scene" && sceneToShow()?.id === s.id && !$("#sheet").classList.contains("open")) show(t.grammar);
+    else toast("Grammar notes are ready. Tap Grammar again to see them.");
   } catch (e) { toast(`Couldn't explain it. ${e.message}`, 6000); }
-  finally { setLoading(null); }
+  finally { state.pending.delete(key); showWorking(); if (state.view === "scene") render(); }
 }
 
 // ---------- listen first ----------
