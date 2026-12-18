@@ -36,6 +36,8 @@ Each community sets, in its own pack and on its own server, what differs between
 
 Open **https://rderoock.github.io/serambi/** on a phone or laptop and try three things: read the level 1 scene and tap a few words; in Settings, choose **On this device** and download the smaller model; then press **New scene**. Report what happened with the [test report form](https://github.com/rderoock/serambi/issues/new?template=test-report.md), or by email to rderoock@ucsc.edu if you don't use GitHub. Device and browser matter most: the in-browser model has not yet been run on real hardware.
 
+The app's screens can be switched to Spanish in Settings (**Language of the app**). Scenes and word notes stay in the language pack's own gloss language. To find screens still in English, open the app with `?i18n=missing` and run `missingStrings()` in the browser console.
+
 ## Other languages
 
 A language pack holds what the app knows about one language and one community's way of speaking it. For languages that models handle poorly, the pack is written by speakers and the model is switched off. See [docs/PACKS.md](docs/PACKS.md).

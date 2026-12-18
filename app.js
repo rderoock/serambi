@@ -7,6 +7,7 @@ import { STT_MODELS, DEFAULT_STT_MODEL, sttRoute, sttSource, loadDeviceAsr, tran
 import { initTeach } from "./teach.js";
 import { initAsk } from "./ask.js";
 import { LEVELS, SCENES_PER_LEVEL, levelOf } from "./engine/levels.js";
+import { setLang } from "./engine/i18n.js";
 
 const PACK = await loadPack();
 const SAMPLES = PACK.samples || [PACK.sample].filter(Boolean); // built-in scenes, easiest first
@@ -55,6 +56,7 @@ const state = {
     state.view = q.get("view") || "teach";
   }
 }
+if (uiLang() === "es") setLang("es");
 const configured = () => { const p = PROVIDERS[state.settings.provider]; return p?.ready ? p.ready(state.settings) : (!p?.needsKey || !!state.settings.apiKey); };
 
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -466,7 +468,9 @@ function renderHistory() {
 function renderSettings() {
   const st = state.settings, p = PROVIDERS[st.provider];
   const opts = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === st.provider ? "selected" : ""}>${esc(v.label)}</option>`).join("");
+  const ui = uiLang();
   return `<h1>Settings</h1>
+    <label>Language of the app <select id="uiLang"><option value="en" ${ui === "en" ? "selected" : ""}>English</option><option value="es" ${ui === "es" ? "selected" : ""}>Español</option></select></label>
     <p class="sub">Language: ${esc(PACK.name)} (${esc(PACK.baseName)} base with a ${esc(PACK.shortName)} layer)</p>
     ${listPacks().length > 1 ? `<label>Language pack <select id="packPick">${listPacks().map((p) => `<option value="${esc(p.id)}" ${p.id === `${PACK.base}-${PACK.variety}` ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></label>` : ""}
     <label>Model provider <select id="provider">${opts}</select></label>
@@ -662,6 +666,7 @@ function setLoading(msg) {
   if (!msg) return el.classList.remove("open");
   el.querySelector("p").textContent = msg; el.classList.add("open");
 }
+function uiLang() { return state.settings.uiLang || ((navigator.language || "").toLowerCase().startsWith("es") ? "es" : "en"); }
 let toastTimer;
 function toast(msg, ms = 4000) {
   const el = $("#toast");
@@ -879,6 +884,11 @@ document.addEventListener("change", (ev) => {
     const prov = ev.target.value, d = PROVIDERS[prov].defaults;
     state.settings = { ...state.settings, provider: prov, baseUrl: d.baseUrl, model: prov === "browser" ? (state.settings.browserReady || d.model) : d.model };
     save(KEY.settings, state.settings); return render();
+  }
+  if (ev.target.id === "uiLang") {
+    state.settings = { ...state.settings, uiLang: ev.target.value }; save(KEY.settings, state.settings);
+    if (ev.target.value === "en") return location.reload();
+    setLang("es"); return render();
   }
   if (ev.target.id === "model" && state.settings.provider === "browser") { state.settings = { ...state.settings, model: ev.target.value }; return render(); }
 });
