@@ -8,6 +8,7 @@ import { initTeach } from "./teach.js";
 import { initAsk } from "./ask.js";
 import { LEVELS, SCENES_PER_LEVEL, levelOf } from "./engine/levels.js";
 import { setLang } from "./engine/i18n.js";
+import { tip } from "./engine/tips.js";
 
 const PACK = await loadPack();
 const SAMPLES = PACK.samples || [PACK.sample].filter(Boolean); // built-in scenes, easiest first
@@ -339,7 +340,7 @@ function renderScene() {
   const ready = POLICY.modelWritesLanguage && configured() && lv.n < LEVELS.length && scenesAtLevel(lv.n) >= SCENES_PER_LEVEL;
   const levelBar = `<div class="levelbar">
       <button data-level="${lv.n - 1}" ${lv.n === 1 ? "disabled" : ""}>Easier</button>
-      <span><b>Level ${lv.n}</b> of ${LEVELS.length}<br>${esc(lv.name)}</span>
+      <span><b>Level ${lv.n}</b> of ${LEVELS.length} ${tip("Levels go from first words to longer conversations. Easier and Harder change the level of the next scene the app writes. After 5 scenes at one level, it offers the next one.")}<br>${esc(lv.name)}</span>
       <button data-level="${lv.n + 1}" ${lv.n === LEVELS.length ? "disabled" : ""}>Harder</button>
     </div>${ready ? `<div class="banner">You've done ${scenesAtLevel(lv.n)} scenes at this level. <button class="link" data-level="${lv.n + 1}">Try level ${lv.n + 1}: ${esc(levelOf(lv.n + 1).name)}</button></div>` : ""}`;
 
@@ -356,7 +357,7 @@ function renderScene() {
           ${mine ? `<button data-mine="${i}">▶︎ You</button><button data-compare="${i}">Compare</button>` : ""}
           <button class="link" data-reveal="${i}">Show text</button>
         </div>${heardHtml(key, true)}`
-      : `<div class="line">${wordButtons(t.text, s.words, `s:${i}`, s.lite && POLICY.modelAnalyses)}</div>
+      : `${t.text ? `<div class="line">${wordButtons(t.text, s.words, `s:${i}`, s.lite && POLICY.modelAnalyses)}</div>` : `<div class="unwritten">Not written down yet. Press ▶︎ to hear it.</div>`}
         ${lf && mine ? `<div class="controls small"><button data-mine="${i}">▶︎ You</button><button data-compare="${i}">Compare</button></div>${heardHtml(key, false)}` : ""}`}
       <div class="en ${state.showAllEnglish && !hide ? "shown" : ""}">${esc(t.translation)}</div>
     </div>`;
@@ -379,13 +380,14 @@ function renderScene() {
         <button data-action="english">${state.showAllEnglish ? "Hide" : "Show"} ${esc(PACK.glossLanguage)}</button>
         ${audible ? `<button data-action="listenfirst">${lf ? "Show all text" : "Listen first"}</button>` : ""}
         ${POLICY.ask ? `<button data-action="askscene">Ask about this</button>` : ""}
+        ${tip(audible ? "Play scene reads the whole conversation aloud. Listen first hides the writing so you hear each line, say it yourself, and compare your voice with the speaker's. Nothing you record is kept." : "Play scene reads the whole conversation aloud.")}
       </div>
     </header>
     <div class="turns">${turns}</div>
     <p class="hint">${lf ? `Listen, then say each line before you read it. Your recordings stay on this device and are gone when you leave the page. ${sttRoute(state.settings, PACK).kind ? "The app writes down what it heard and compares it with the line." : esc(sttRoute(state.settings, PACK).why)}` : "Tap a word to take it apart. Tap a line's empty space for its translation."}</p>
     ${cur}
     ${POLICY.modelWritesLanguage ? `<section class="joinbox">
-      <h4>Join the scene</h4>
+      <h4>Join the scene ${tip("You play one person and the model plays the other, in a new version of the same situation. Type your lines; the model answers and gives feedback.")}</h4>
       <p class="sub">Play one of the parts in a new version of this situation.</p>
       <div class="controls">${roles}</div>
       ${pastJoins}
@@ -456,13 +458,13 @@ function renderAtlas() {
       <h4>Where you met it</h4><ul class="ctx">${ctx}</ul>
     </details>`;
   }).join("");
-  return `<h1>Root Atlas</h1><div class="chips">${chips}</div><div class="roots">${list}</div>`;
+  return `<h1>Root Atlas ${tip("Every word you tap is saved here under its root, the part of the word that carries the main meaning. Words that share a root are related. The buttons filter by where words come from.")}</h1><div class="chips">${chips}</div><div class="roots">${list}</div>`;
 }
 
 function renderHistory() {
   const items = [...state.scenes, ...PEOPLE()].map((s) =>
     `<li><button class="link" data-open="${esc(s.id)}">${esc(s.title)}</button><div class="sub">${esc(s.date)} · ${s.credit ? `told by ${esc(s.credit.told)}` : esc(s.tier || "")}${s.joins?.length ? ` · joined ${s.joins.length}×` : ""}</div></li>`).join("");
-  return `<h1>Past scenes</h1><ul class="history">${items}</ul>`;
+  return `<h1>Past scenes ${tip("Scenes you have read before, and scenes recorded with speakers. Tap one to open it again.")}</h1><ul class="history">${items}</ul>`;
 }
 
 function renderSettings() {
@@ -470,27 +472,26 @@ function renderSettings() {
   const opts = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === st.provider ? "selected" : ""}>${esc(v.label)}</option>`).join("");
   const ui = uiLang();
   return `<h1>Settings</h1>
-    <label>Language of the app <select id="uiLang"><option value="en" ${ui === "en" ? "selected" : ""}>English</option><option value="es" ${ui === "es" ? "selected" : ""}>Español</option></select></label>
+    <label>Language of the app ${tip("Changes the app's buttons and instructions. Scenes and word notes stay in the language they were written in.")} <select id="uiLang"><option value="en" ${ui === "en" ? "selected" : ""}>English</option><option value="es" ${ui === "es" ? "selected" : ""}>Español</option></select></label>
     <p class="sub">Language: ${esc(PACK.name)} (${esc(PACK.baseName)} base with a ${esc(PACK.shortName)} layer)</p>
     ${listPacks().length > 1 ? `<label>Language pack <select id="packPick">${listPacks().map((p) => `<option value="${esc(p.id)}" ${p.id === `${PACK.base}-${PACK.variety}` ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></label>` : ""}
-    <label>Model provider <select id="provider">${opts}</select></label>
+    <label>Model provider ${tip("The model is the program that writes new scenes and explains words. On this device: free and private, but needs a recent laptop or phone and a one-time download. Community or local server: a computer your community or you run. Claude: a paid service from Anthropic; what you type is sent to it.")} <select id="provider">${opts}</select></label>
     ${st.provider === "browser" ? browserBlock(st) : serverBlock(st, p)}
     <label>Speech rate <span id="rateVal">${st.rate}</span><input type="range" id="rate" min="0.5" max="1.2" step="0.05" value="${st.rate}"></label>
     <label class="check"><input type="checkbox" id="autoplay" ${st.autoplay ? "checked" : ""}> Speak replies aloud when joining a scene</label>
-    ${canSpeak() ? `<label>Voice <select id="voicePick">${voiceOptions()}</select></label>` : ""}
+    ${canSpeak() ? `<label>Voice ${tip("The computer voice that reads lines aloud when there is no recording of a speaker. It comes from your phone or computer, so it may not sound local.")} <select id="voicePick">${voiceOptions()}</select></label>` : ""}
     <p class="sub" id="voiceInfo">${voiceInfo()}</p>
-    <label>Language code if no voice is listed <input id="fallbackLang" value="${esc(st.fallbackLang || PACK.voice.fallback || PACK.voice.locales[0] || "")}" autocapitalize="off"></label>
-    <p class="sub">Used when the browser lists no Malay voice. The phone's own text-to-speech then picks a voice for this code. Try the language's usual code, then a close relative's.</p>
+    <label>Language code if no voice is listed ${tip("Used when the browser lists no voice for this language. The phone's own text-to-speech then picks a voice for this code. Try the language's usual code, then a close relative's.")} <input id="fallbackLang" value="${esc(st.fallbackLang || PACK.voice.fallback || PACK.voice.locales[0] || "")}" autocapitalize="off"></label>
     <div class="controls"><button data-action="saveSettings">Save</button>${canSpeak() ? `<button data-action="testVoice">Test voice</button>` : ""}</div>
     <hr>
     ${sttBlock(st)}
     <hr>
-    <h4>About this language pack</h4>
+    <h4>About this language pack ${tip("A language pack holds what the app knows about one language and one community's way of speaking it, and the community's rules for what the model may do with it.")}</h4>
     <p class="sub">${esc(PACK.name)}. Status: <b>${esc(POLICY.status)}</b>.${POLICY.authors?.length ? ` Written by ${esc(POLICY.authors.join(", "))}.` : ""}${POLICY.review ? ` Reviewed by: ${esc(POLICY.review)}.` : ""}${POLICY.orthography ? ` Orthography: ${esc(POLICY.orthography)}.` : ""}</p>
     ${POLICY.sharing ? `<p class="sub">Sharing: ${esc(POLICY.sharing)}</p>` : ""}${POLICY.notes ? `<p class="sub">${esc(POLICY.notes)}</p>` : ""}
     <p class="sub">The model ${POLICY.modelWritesLanguage ? "writes scenes and plays the other parts" : "does not write or speak this language"}; it ${POLICY.modelAnalyses ? "analyses words nobody has analysed" : "does not analyse words"}; the Ask chat is ${POLICY.ask ? "on" : "off"}.</p>
     <hr>
-    <h4>Your data</h4>
+    <h4>Your data ${tip("Everything stays on this device unless you export it or share it through a community server. Export makes a file you can keep or move to another device. Clear all can't be undone.")}</h4>
     <p class="sub">${state.scenes.length} scenes, ${Object.keys(state.atlas).length} roots, all on this device.</p>
     <div class="controls">
       <button data-action="export">Export</button>
@@ -575,11 +576,11 @@ function closeSheet() { $("#sheet").classList.remove("open"); $("#scrim").classL
 
 // ---------- local / OpenAI-compatible model list ----------
 function serverBlock(st, p) {
-  return `<label>Server URL <input id="baseUrl" value="${esc(st.baseUrl)}"></label>
-    <label>API key ${p.needsKey ? "" : "(optional)"}
+  return `<label>Server URL ${tip("The address of the computer running the model. For a model on this same computer, the address already filled in usually works.")} <input id="baseUrl" value="${esc(st.baseUrl)}"></label>
+    <label>API key ${p.needsKey ? "" : "(optional)"} ${tip("A private password that lets this app use the service. It stays on this device. Community servers usually don't need one.")}
       <input type="password" id="apiKey" value="${esc(st.apiKey)}" placeholder="${p.needsKey ? "sk-ant-…" : "leave blank for a local server"}" autocomplete="off"></label>
     <p class="sub">${st.provider === "anthropic" ? "Stored only on this device and sent only to the server above. A scene costs a few cents." : "Any OpenAI-compatible server: llama.cpp, Ollama, LM Studio. The server must allow requests from this page (CORS)."}</p>
-    <label>Model <input id="model" value="${esc(st.model)}"></label>
+    <label>Model ${tip("The name of the model on that server. List models on this server shows the ones it has.")} <input id="model" value="${esc(st.model)}"></label>
     <div class="controls">
       <button type="button" data-action="listModels">List models on this server</button>
       ${/\.github\.io$/.test(location.hostname) ? "" : `<button type="button" data-action="useLocal">Use the local model behind this page</button>`}
@@ -592,7 +593,7 @@ function browserBlock(st) {
   const opts = BROWSER_MODELS.map((m) => `<option value="${m.id}" ${m.id === st.model ? "selected" : ""}>${esc(m.label)}, ${esc(m.size)}</option>`).join("");
   return `<input type="hidden" id="baseUrl" value=""><input type="hidden" id="apiKey" value="">
     <p class="sub" id="gpuInfo">Checking whether this browser can run a model…</p>
-    <label>Model <select id="model">${opts}</select></label>
+    <label>Model ${tip("The bigger model writes better but needs more memory and a longer download. Try the smaller one on phones.")} <select id="model">${opts}</select></label>
     <p class="sub">${esc(BROWSER_MODELS.find((m) => m.id === st.model)?.note || "")} <span id="srcInfo">It downloads once, from Hugging Face (the model) and GitHub (its runtime).</span> After that it works with no connection, and nothing you type or record leaves this device.</p>
     <div class="controls">
       ${ready ? `<span class="sub">Ready on this device.</span><button type="button" data-action="removeModel">Remove from this device</button>`
@@ -681,7 +682,7 @@ function sttBlock(st) {
   const modes = [["auto", "Automatic"], ["device", "On this device"], ["server", "Server"], ["off", "Off"]]
     .map(([v, l]) => `<option value="${v}" ${v === mode ? "selected" : ""}>${l}</option>`).join("");
   const models = STT_MODELS.map((x) => `<option value="${x.id}" ${x.id === m ? "selected" : ""}>${esc(x.label)}, ${esc(x.size)}</option>`).join("");
-  return `<h4>Checking your speech</h4>
+  return `<h4>Checking your speech ${tip("In Listen first, you can say a line and the app writes down what it heard, then shows which words matched. On this device keeps your voice private. A server can use a community's own speech model for languages the on-device model doesn't know.")}</h4>
     <p class="sub">In Listen first, the app can write down what you said and compare it with the line. ${route.kind ? `Now using: <b>${route.kind === "device" ? "this device" : "the server"}</b>.` : esc(route.why)}</p>
     <label>Speech recognition <select id="sttMode">${modes}</select></label>
     ${PACK.asr?.whisper ? `<label>On-device model <select id="sttModel">${models}</select></label>
@@ -759,6 +760,7 @@ function heardHtml(key, hidden) {
   const h = state.heard[key]; if (!h) return "";
   if (h.pending) return `<p class="heard sub">${esc(h.text || "Listening to your take…")}</p>`;
   if (h.error) return `<p class="heard sub">Couldn't check it: ${esc(h.error)}</p>`;
+  if (!h.total) return `<p class="heard"><span class="sub">Heard:</span> ${esc(h.text || "(nothing)")}</p>`;
   const score = `${h.hits} of ${h.total} words matched`;
   return `<p class="heard"><span class="sub">Heard:</span> ${esc(h.text || "(nothing)")} <span class="sub">· ${score}</span></p>
     ${hidden ? "" : `<p class="heard">${h.words.map((x) => `<span class="${x.hit ? "hit" : "miss"}">${esc(x.w)}</span>`).join(" ")}</p>`}`;

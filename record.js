@@ -6,13 +6,14 @@ import { palette, paletteChars, nfc } from "./engine/palette.js";
 import * as sync from "./engine/sync.js";
 import { parseCSV, toCSV } from "./engine/csv.js";
 import { zip } from "./engine/zip.js";
+import { tip } from "./engine/tips.js";
 
 const WORD_RE = /[\p{L}\p{M}'’]+(?:-[\p{L}\p{M}'’]+)*/gu;
 const norm = (w) => w.toLowerCase().replace(/’/g, "'");
 
 export function initRecord(ctx) {
   const { PACK, esc, toast } = ctx;
-  const R = { stage: null, scene: null, speakers: [], scenes: [], line: null, word: null, draft: {} };
+  const R = { stage: null, scene: null, speakers: [], scenes: [], line: null, word: null, draft: {}, next: null, writing: false };
   const uid = (p) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const situations = PACK.ladder.flatMap((l) => l.situations);
   const rec = createRecorder(() => rerender(), (m) => toast(m, 6000));
@@ -79,7 +80,7 @@ export function initRecord(ctx) {
       <p class="sub">Told by ${esc(creditOf(s.told_by))}${s.written_by ? ` · written down by ${esc(s.written_by)}` : ""}</p>
     </header>`;
   };
-  const steps = () => `<div class="steps">${[["lines", "Lines"], ["words", "Words"], ["readback", "Read back"]].map(([k, v]) =>
+  const steps = () => `<div class="steps">${[["lines", "Lines"], ["words", "Words"], ["readback", "Listen back"]].map(([k, v]) =>
     `<button type="button" class="${R.stage === k ? "on" : ""}" data-r="stage" data-s="${k}">${v}</button>`).join("")}</div>`;
 
   // ---------- views ----------
@@ -89,60 +90,79 @@ export function initRecord(ctx) {
     const SOURCE = { speaker: "A speaker tells it", learner: "A learner says it, from what they have learned", archive: "It comes from an archive recording or document" };
     const srcDefault = PACK.vitality === "reawakening" ? "learner" : "speaker";
     const src = R.draft.source || srcDefault;
+    const sources = PACK.sources.filter((x) => SOURCE[x]);
     const months = [["", "any month"], ...["January","February","March","April","May","June","July","August","September","October","November","December"].map((m, i) => [String(i + 1), m])];
-    const profile = `
-        <label>Where it comes from <select name="source">${opts(PACK.sources.filter((x) => SOURCE[x]).map((x) => [x, SOURCE[x]]), src)}</select></label>
-        <div id="r-archive" ${src === "archive" ? "" : "hidden"}>
-          <label>Archive source <input name="citation" autocomplete="off" placeholder="collection, item, who recorded it, year" value="${d("citation")}"></label>
-          <label>Who gave permission to use it <input name="permission" autocomplete="off" value="${d("permission")}"></label>
-        </div>
-        ${PACK.varieties.length ? `<label>Variety <select name="variety">${opts(PACK.varieties.map((x) => [x, x]), R.draft.variety)}</select></label>` : ""}
-        ${PACK.orthographies.length > 1 ? `<label>Spelling system <select name="orthography">${opts(PACK.orthographies.map((o) => [o.id, o.name]), R.draft.orthography)}</select></label>` : ""}
-        <label>Who may hear it, if it is shared <select name="access">${opts(PACK.access.map((a) => [a.id, a.label]), R.draft.access || PACK.defaultAccess)}</select></label>
-        ${PACK.seasonal ? `<div class="two"><label>Only shown from <select name="sfrom">${opts(months, R.draft.sfrom || "")}</select></label><label>to <select name="sto">${opts(months, R.draft.sto || "")}</select></label></div>` : ""}`;
     if (!ok.length) return `<h1>Record a scene</h1>
       <p>Add the speaker first, and check that they agree to recordings being kept as language documentation. Scenes are kept so learners can hear them.</p>
       <div class="controls"><button data-r="cancel">Back</button></div>`;
     const sp = ok.map((p) => `<option value="${esc(p.id)}">${esc(p.credit || p.id)}</option>`).join("");
     const sit = situations.map((s) => `<option>${esc(s)}</option>`).join("");
     return `<h1>Record a scene</h1>
-      <p class="setting">A speaker tells a short conversation from everyday life. You write it down and record them saying it, a line at a time. When it's done, you read it back to them and they confirm it.</p>
+      <p class="setting">A speaker tells a short conversation from everyday life, and you record it one line at a time. Writing it down can come later. At the end, they listen to it all and confirm it.</p>
       <form id="r-setup">
-        ${profile}
-        <label>${PACK.vitality === "reawakening" ? "Who is saying it" : "Who is telling it"} <select name="speaker">${sp}</select></label>
-        <label>Who is writing it down (optional) <input name="writer" autocomplete="off" placeholder="your name, as you want it shown"></label>
-        <label>What happens <select name="situation">${sit}<option value="__custom">Something else…</option></select></label>
+        ${sources.length > 1 ? `<label>Where it comes from ${tip("Who the words come from: a speaker, a learner, or an archive. This decides how the scene is credited and who confirms it.")} <select name="source">${opts(sources.map((x) => [x, SOURCE[x]]), src)}</select></label>
+        <div id="r-archive" ${src === "archive" ? "" : "hidden"}>
+          <label>Archive source <input name="citation" autocomplete="off" placeholder="collection, item, who recorded it, year" value="${d("citation")}"></label>
+          <label>Who gave permission to use it <input name="permission" autocomplete="off" value="${d("permission")}"></label>
+        </div>` : `<input type="hidden" name="source" value="${esc(src)}">`}
+        <label>${PACK.vitality === "reawakening" ? "Who is saying it" : "Who is telling it"} ${tip("Only speakers who agreed to recordings being kept are listed. Add speakers on the Teach page.")} <select name="speaker">${sp}</select></label>
+        <label>What happens ${tip("Pick an everyday situation, or choose Something else and describe it in a few words. This becomes the scene's title.")} <select name="situation">${sit}<option value="__custom">Something else…</option></select></label>
         <label id="r-custom" hidden>Describe it <input name="custom" autocomplete="off"></label>
-        <label>Where, and who is there (optional) <input name="setting" autocomplete="off"></label>
-        <div class="two"><label>First person <input name="a" placeholder="e.g. Grandmother" autocomplete="off" required></label>
-        <label>Second person <input name="b" placeholder="e.g. Grandson" autocomplete="off" required></label></div>
-        <p class="sub">Only speakers who agreed to recordings being kept are listed.</p>
+        <div class="two"><label>First person <input name="a" placeholder="e.g. Grandmother" autocomplete="off"></label>
+        <label>Second person <input name="b" placeholder="e.g. Grandson" autocomplete="off"></label></div>
+        <label>Who may hear it, if it is shared ${tip("This only matters if the scene is shared through your community's server. The community decides who belongs to each group. On this phone, anyone using it can hear it.")} <select name="access">${opts(PACK.access.map((a) => [a.id, a.label]), R.draft.access || PACK.defaultAccess)}</select></label>
+        <details class="more"><summary>More details (optional)</summary>
+          ${PACK.varieties.length ? `<label>Variety ${tip("Which way of speaking the language this is, such as a town's or a family's.")} <select name="variety">${opts(PACK.varieties.map((x) => [x, x]), R.draft.variety)}</select></label>` : ""}
+          ${PACK.orthographies.length > 1 ? `<label>Spelling system ${tip("Which way of writing the language is used. The letter buttons above the writing boxes change to match.")} <select name="orthography">${opts(PACK.orthographies.map((o) => [o.id, o.name]), R.draft.orthography)}</select></label>` : ""}
+          ${PACK.seasonal ? `<div class="two"><label>Only shown from ${tip("Some stories are only told at certain times of year. Outside these months, learners don't see the scene.")} <select name="sfrom">${opts(months, R.draft.sfrom || "")}</select></label><label>to <select name="sto">${opts(months, R.draft.sto || "")}</select></label></div>` : ""}
+          <label>Where, and who is there (optional) <input name="setting" autocomplete="off"></label>
+          <label>Who is recording it (optional) ${tip("Your name, if you want to be credited for recording and writing it down.")} <input name="writer" autocomplete="off" placeholder="your name, as you want it shown"></label>
+        </details>
         <div class="controls"><button type="submit">Start</button><button type="button" data-r="cancel">Cancel</button></div>
       </form>`;
   }
 
-  function renderLines() {
-    const s = R.scene, i = R.line;
-    const editing = i !== null && i < s.turns.length ? s.turns[i] : null;
-    const lines = s.turns.map((t, k) => `<li class="${k === i ? "editing" : ""}"><b>${esc(s.speakers.find((p) => p.id === t.speaker)?.name || t.speaker)}</b> ${esc(t.text)}
-        <div class="sub">${esc(t.translation)}</div>
-        <div class="controls tight">${t.audio ? `<button type="button" class="link" data-r="play" data-id="${esc(t.audio)}">▶︎ hear</button>` : `<span class="sub">no recording</span>`}
-        <button type="button" class="link" data-r="editLine" data-i="${k}">Change</button><button type="button" class="link danger" data-r="delLine" data-i="${k}">Remove</button></div></li>`).join("");
-    const next = s.turns.length ? (s.turns[s.turns.length - 1].speaker === "A" ? "B" : "A") : "A";
-    const who = R.draft.part || editing?.speaker || next;
+  const partName = (id) => esc(R.scene.speakers.find((p) => p.id === id)?.name || id);
+  const nextPart = () => { const t = R.scene.turns; return R.next || (t.length ? (t[t.length - 1].speaker === "A" ? "B" : "A") : "A"); };
+
+  function lineForm(i) {
+    const s = R.scene, editing = i !== null && i < s.turns.length ? s.turns[i] : null;
+    const who = R.draft.part || editing?.speaker || nextPart();
     const parts = s.speakers.map((p) => `<label class="radio"><input type="radio" name="part" value="${p.id}" ${who === p.id ? "checked" : ""}> ${esc(p.name)}</label>`).join("");
-    return `${head("lines")}${steps()}
-      ${lines ? `<ol class="history plain">${lines}</ol>` : `<p class="sub">Ask how the conversation starts. Write each line as it is said, then what it means, then record ${esc(creditOf(s.told_by))} saying it.</p>`}
-      <form class="card" id="r-line">
-        <h4>${editing ? `Change line ${i + 1}` : `Line ${s.turns.length + 1}`}</h4>
+    return `<form class="card" id="r-line">
+        <h4>${editing ? `Line ${i + 1}` : `Line ${s.turns.length + 1}`}</h4>
+        ${editing?.audio ? `<div class="controls"><button type="button" data-r="play" data-id="${esc(editing.audio)}">▶︎ Hear it</button></div>` : ""}
         <div class="parts">${parts}</div>
         ${palette(paletteChars(PACK, s.orthography), esc)}
-        <label>As it is said <textarea name="text" rows="2" autocapitalize="sentences" data-lang-text>${d("text", editing?.text)}</textarea></label>
+        <label>As it is said ${tip("Write it the way the speaker says it, not how a textbook would. If you're not sure how to spell something, write your best guess. It can be fixed later.")} <textarea name="text" rows="2" autocapitalize="sentences" data-lang-text>${d("text", editing?.text)}</textarea></label>
         <label>What it means, in ${esc(PACK.glossLanguage)} <input name="translation" autocomplete="off" value="${d("translation", editing?.translation)}"></label>
         ${recRow(editing?.audio ? "Record it again" : "Record them saying it")}
-        <div class="controls"><button type="submit">${editing ? "Save change" : "Add line"}</button>${editing ? `<button type="button" data-r="cancelLine">Cancel</button>` : ""}</div>
-      </form>
-      <div class="controls bottom">${s.turns.length >= 2 ? `<button data-r="stage" data-s="words">Next: words</button>` : ""}<button data-r="cancel">Finish later</button></div>`;
+        <div class="controls"><button type="submit">Save</button><button type="button" data-r="cancelLine">Cancel</button></div>
+      </form>`;
+  }
+
+  function renderLines() {
+    const s = R.scene, i = R.line, busy = rec.recording && R.line === null && !R.writing;
+    const lines = s.turns.map((t, k) => `<li class="lrow ${k === i ? "editing" : ""}">
+        ${t.audio ? `<button type="button" class="playbig" data-r="play" data-id="${esc(t.audio)}" aria-label="Play">▶︎</button>` : `<span class="playbig" aria-hidden="true"></span>`}
+        <div class="body"><b>${partName(t.speaker)}</b>
+          ${t.text ? `<div class="said">${esc(t.text)}</div><div class="sub said">${esc(t.translation)}</div>` : `<div class="unwritten">Not written down yet</div>`}
+          <div class="controls tight"><button type="button" class="link" data-r="editLine" data-i="${k}">${t.text ? "Change" : "Write it down"}</button><button type="button" class="link danger" data-r="delLine" data-i="${k}">Remove</button></div>
+          ${k === i ? lineForm(i) : ""}</div></li>`).join("");
+    const who = nextPart();
+    const parts = s.speakers.map((p) => `<label><input type="radio" name="nextpart" value="${p.id}" ${who === p.id ? "checked" : ""} ${busy ? "disabled" : ""}><span>${esc(p.name)}</span></label>`).join("");
+    const recorder = i !== null || R.writing ? "" : `<div class="bigrec">
+        <p class="ask">Who says the next line? ${tip("Choose who is speaking in the conversation. After each line it switches to the other person, so you usually don't need to touch it.")}</p>
+        <div class="parts big">${parts}</div>
+        <button type="button" class="recbig ${busy ? "on" : ""}" data-r="recLine"><span class="dot">${busy ? "■" : "●"}</span>${busy ? "Stop and keep it" : `Record line ${s.turns.length + 1}`}</button>
+        ${busy ? `<p class="sub">Recording ${partName(who)}…</p>` : ""}
+      </div>
+      <p class="center"><button type="button" class="link" data-r="writeLine">Write a line without recording it</button></p>`;
+    return `${head("lines")}${steps()}
+      ${lines ? `<ol class="history plain">${lines}</ol>` : `<p>Ask ${esc(creditOf(s.told_by))} how the conversation starts. Press the red button, let them say the first line, then press it again. ${tip("Recordings are saved on this phone as soon as you stop. Writing each line down can wait until later, and someone else can do it. Tap Write it down under a line when you're ready.")}</p>`}
+      ${R.writing ? lineForm(s.turns.length) : ""}
+      ${recorder}
+      <div class="controls bottom">${s.turns.length >= (s.source?.type === "archive" ? 1 : 2) ? `<button data-r="stage" data-s="words">Next: words</button><button data-r="stage" data-s="readback">Skip to listening back</button>` : ""}<button data-r="cancel">Finish later</button></div>`;
   }
 
   function renderWords() {
@@ -163,23 +183,27 @@ export function initRecord(ctx) {
         ${cur.note_audio ? `<button type="button" class="link" data-r="play" data-id="${esc(cur.note_audio)}">▶︎ their explanation</button>` : ""}
         <div class="controls"><button type="submit">Save</button>${s.words[w] ? `<button type="button" class="link danger" data-r="delWord">Remove note</button>` : ""}<button type="button" data-r="closeWord">Close</button></div>
       </form>` : "";
+    if (!words.length) return `${head("words")}${steps()}
+      <p>Word notes need lines that are written down. Write some lines down first, or skip this step. ${tip("A word note is what the speaker says about a word: what it means, how it is built, where it comes from. You can record them explaining it instead of typing.")}</p>
+      <div class="controls bottom"><button data-r="stage" data-s="lines">Back to lines</button><button data-r="stage" data-s="readback">Next: listen back</button></div>`;
     return `${head("words")}${steps()}
-      <p class="sub">Tap a word to add what ${esc(creditOf(s.told_by))} says about it. Only note what they want to say. "Unknown" is a fine answer for where a word comes from. Words without a note still show in the scene.</p>
+      <p class="sub">Tap a word to add what ${esc(creditOf(s.told_by))} says about it. Only note what they want to say. "Unknown" is a fine answer for where a word comes from. Words without a note still show in the scene. ${tip("You can record them explaining a word instead of typing. Learners hear their explanation when they tap the word.")}</p>
       <div class="chips">${chips}</div>${form}
       <form id="r-notice"><label>Anything they want learners to notice (optional) <textarea name="notice" rows="3">${d("notice", s.curiosity?.body)}</textarea></label></form>
-      <div class="controls bottom"><button data-r="stage" data-s="readback">Next: read back</button><button data-r="cancel">Finish later</button></div>`;
+      <div class="controls bottom"><button data-r="stage" data-s="readback">Next: listen back</button><button data-r="cancel">Finish later</button></div>`;
   }
 
   function renderReadback() {
     const s = R.scene;
     const byId = Object.fromEntries(s.speakers.map((p) => [p.id, p.name]));
-    const lines = s.turns.map((t) => `<li><b>${esc(byId[t.speaker])}</b> ${esc(t.text)}<div class="sub">${esc(t.translation)}</div></li>`).join("");
+    const lines = s.turns.map((t) => `<li class="lrow">${t.audio ? `<button type="button" class="playbig" data-r="play" data-id="${esc(t.audio)}" aria-label="Play">▶︎</button>` : `<span class="playbig" aria-hidden="true"></span>`}
+      <div class="body"><b>${esc(byId[t.speaker])}</b>${t.text ? `<div class="said">${esc(t.text)}</div><div class="sub said">${esc(t.translation)}</div>` : `<div class="unwritten">Not written down yet</div>`}</div></li>`).join("");
     const missing = s.turns.filter((t) => !t.audio).length;
-    return `${head("read back")}${steps()}
-      <p>Play or read the whole scene to ${esc(creditOf(s.told_by))}. If it is how they would say it, they confirm it. If not, go back and change it.</p>
+    return `${head("listen back")}${steps()}
+      <p>Play the whole scene to ${esc(creditOf(s.told_by))}. If it is how they would say it, they confirm it. If not, go back and change it. ${tip("Confirming tells learners that the speaker heard the whole scene and agrees it is right. If anything changes later, it needs confirming again.")}</p>
       <ol class="history plain">${lines}</ol>
       ${missing ? `<p class="sub">${missing} line${missing > 1 ? "s have" : " has"} no recording.</p>` : ""}
-      <div class="controls"><button data-r="playAll" ${s.turns.some((t) => t.audio) ? "" : "disabled"}>▶︎ Play it all</button></div>
+      <div class="controls"><button class="big" data-r="playAll" ${s.turns.some((t) => t.audio) ? "" : "disabled"}>▶︎ Play it all</button></div>
       ${s.checked ? `<p class="banner">Confirmed by ${esc(creditOf(s.checked.by))} on ${esc(s.checked.date.slice(0, 10))}.</p>`
         : `<div class="verdicts"><button class="ok" data-r="confirm">${s.source?.type === "archive" ? "Checked against the source" : s.source?.type === "learner" ? "Checked with the language program" : `${esc(creditOf(s.told_by))} confirms it`}</button><button data-r="stage" data-s="lines">Needs changes</button></div>`}
       <div class="controls bottom"><button data-r="cancel">Done</button></div>`;
@@ -188,12 +212,12 @@ export function initRecord(ctx) {
   // Shown on the Teach home screen.
   function serverSection() {
     const j = sync.getJoin();
-    if (!j) return `<h4>Community server</h4>
+    if (!j) return `<h4>Community server ${tip("A computer your community runs that holds shared scenes. The steward, the person your community chose to look after it, decides who can hear what and gives each person a code. Without a server, everything stays on this phone.")}</h4>
       <p class="sub">If your community runs its own server, join it to share confirmed scenes with others, under your community's rules for who may hear what. The steward gives each person a code.</p>
       <form id="r-join" class="card"><label>Server <input name="url" autocomplete="off" value="${esc(R.draft.url || sync.defaultUrl())}"></label>
       <label>Your code <input name="code" autocomplete="off" autocapitalize="off"></label>
       <div class="controls"><button type="submit">Join</button></div></form>`;
-    return `<h4>Community server</h4>
+    return `<h4>Community server ${tip("Sync sends confirmed scenes from this phone and brings back the ones you may hear. Withdraw removes a scene from the server and from everyone's phone at their next sync.")}</h4>
       <p class="sub">Joined ${esc(new URL(j.url).host)} as ${esc(j.name || "you")} (${esc((j.roles || []).join(", "))}). Sync shares confirmed scenes from this phone and brings back the ones you may hear. Anything withdrawn on the server is removed here too.</p>
       <div class="controls"><button data-r="sync">Sync now</button><button class="link" data-r="leave">Leave this server</button></div>`;
   }
@@ -201,9 +225,9 @@ export function initRecord(ctx) {
     const accessLabel = (id) => PACK.access.find((a) => a.id === id)?.label || id || "";
     const items = R.scenes.map((s) => `<li><b>${esc(s.title)}</b><div class="sub">${s.source?.type === "archive" ? "From an archive" : s.source?.type === "learner" ? `Said by ${esc(creditOf(s.told_by))}` : `Told by ${esc(creditOf(s.told_by))}`}${s.written_by ? `, written down by ${esc(s.written_by)}` : ""} · ${s.turns.length} lines · ${s.checked ? "confirmed" : "not yet confirmed"}${s.access ? ` · ${esc(accessLabel(s.access))}` : ""}${s.from_server ? " · from the community server" : s.shared_at ? " · shared" : ""}</div>
       <div class="controls tight">${s.from_server ? "" : `<button class="link" data-r="open" data-id="${esc(s.id)}">Open</button><button class="link" data-r="export" data-id="${esc(s.id)}">Export</button>`}${s.from_server || s.shared_at ? `<button class="link danger" data-r="withdraw" data-id="${esc(s.id)}">Withdraw from server</button>` : ""}${s.from_server ? "" : `<button class="link danger" data-r="delScene" data-id="${esc(s.id)}">Delete</button>`}</div></li>`).join("");
-    return `${serverSection()}<h4>Scenes recorded with speakers</h4>
+    return `${serverSection()}<h4>Scenes recorded with speakers ${tip("Scenes recorded on this phone, and scenes received from your community's server. Open one to keep recording, write lines down, or have the speaker confirm it.")}</h4>
       ${items ? `<ul class="history">${items}</ul>` : `<p class="empty">None yet.</p>`}
-      <div class="controls"><button data-r="importPick">Import a scene</button><button data-r="bulk">Import recordings from a spreadsheet</button><button data-r="mukurtu">Export for Mukurtu</button></div>
+      <div class="controls"><button data-r="importPick">Import a scene</button><button data-r="bulk">Import recordings from a spreadsheet</button><button data-r="mukurtu">Export for Mukurtu</button>${tip("Import a scene: open a scene file someone exported from another phone. Import recordings from a spreadsheet: bring in an archive's catalogue with its recordings. Export for Mukurtu: Mukurtu is a free platform many tribes and archives use to keep their own collections under their own rules. This makes a file of confirmed scenes that its importer accepts.")}</div>
       <input type="file" id="r-import" accept="application/json" hidden>`;
   }
 
@@ -211,7 +235,7 @@ export function initRecord(ctx) {
   // A spreadsheet with one row per line, and the recordings it names. Rows sharing a scene column become one scene.
   const FIELDS = [
     ["scene", "Scene or item (rows with the same value become one scene)", /scene|title|item|story|digital heritage/i],
-    ["text", "The line, as said (required)", /transcri|text|line|utterance|original/i],
+    ["text", "The line, as said", /transcri|text|line|utterance|original/i],
     ["translation", `Translation into ${PACK.glossLanguage}`, /transl|english|espa|gloss|meaning/i],
     ["audio", "Recording file name", /file|media|audio|recording|wav|mp3/i],
     ["speaker", "Who says the line", /speaker|creator|narrator|consultant|voice/i],
@@ -232,6 +256,7 @@ export function initRecord(ctx) {
     return `<h1>Import recordings</h1>
       <p class="sub">${B.rows.length} rows, ${B.files.length} recordings chosen. Say which column holds what.</p>
       <form id="r-bulk2" class="card">
+        <p class="sub">The app guessed from the column names. Check each one. ${tip("Each box asks which column of your spreadsheet holds that information. Choose (none) if the spreadsheet doesn't have it. Rows need either the line written down or a recording.")}</p>
         ${FIELDS.map(([k, label]) => `<label>${esc(label)} ${col(k)}</label>`).join("")}
         <label>Where these come from <select name="source">${opts([["archive", "An archive"], ["speaker", "Speakers, recorded by us"], ["learner", "Learners"]], "archive")}</select></label>
         <label>Citation for all rows, if there is no column <input name="citation" autocomplete="off" placeholder="collection, who recorded it, year"></label>
@@ -251,7 +276,7 @@ export function initRecord(ctx) {
   }
   async function bulkImport(fd) {
     const B = R.bulk, col = (k) => String(fd.get(`col_${k}`) || ""), v = (k) => String(fd.get(k) || "").trim();
-    if (!col("text")) throw new Error("Say which column holds the line.");
+    if (!col("text") && !col("audio")) throw new Error("Say which column holds the line or its recording.");
     const type = v("source"), citeAll = v("citation");
     if (type === "archive" && !col("citation") && !citeAll) throw new Error("Give a citation, as a column or for all rows.");
     const byName = new Map(B.files.map((f) => [f.name.toLowerCase(), f]));
@@ -265,8 +290,9 @@ export function initRecord(ctx) {
       const ids = Object.fromEntries(names.map((n, i) => [n, String.fromCharCode(65 + (i % 26)) + (i >= 26 ? i : "")]));
       const now = new Date().toISOString(), id = uid("rs"), turns = [];
       for (const r of rows) {
-        const text = nfc(r[col("text")] || ""); if (!text) continue;
-        let audio = null; const f = findFile(col("audio") && r[col("audio")]);
+        const text = nfc((col("text") && r[col("text")]) || ""); const f = findFile(col("audio") && r[col("audio")]);
+        if (!text && !f) { if (col("audio") && r[col("audio")]) missing.push(r[col("audio")]); continue; }
+        let audio = null;
         if (f) { audio = `a-imp-${uid("x")}`; await store.put("audio", { id: audio, scene_id: id, blob: f, mime: f.type || "audio/mpeg" }); matched++; }
         else if (col("audio") && r[col("audio")]) missing.push(r[col("audio")]);
         turns.push({ speaker: ids[col("speaker") && r[col("speaker")]] || "A", text, translation: col("translation") ? r[col("translation")] || "" : "", audio });
@@ -367,19 +393,28 @@ export function initRecord(ctx) {
     try {
       switch (b.dataset.r) {
         case "new": await refresh(); R.stage = "setup"; R.draft = {}; return ctx.rerender();
-        case "cancel": if (rec.recording) await rec.stop(); rec.clear(); R.bulk = null; R.stage = null; R.scene = null; R.line = null; R.word = null; R.draft = {}; await refresh(); return ctx.rerender();
-        case "open": R.scene = await store.get("scenes", b.dataset.id); R.stage = R.scene.turns.length >= 2 || R.scene.imported ? "readback" : "lines"; R.line = null; R.draft = {}; return ctx.rerender();
+        case "cancel": if (rec.recording) await rec.stop(); rec.clear(); R.bulk = null; R.stage = null; R.scene = null; R.line = null; R.word = null; R.draft = {}; R.next = null; R.writing = false; await refresh(); return ctx.rerender();
+        case "open": R.next = null; R.writing = false; R.scene = await store.get("scenes", b.dataset.id); R.stage = R.scene.turns.length >= 2 || R.scene.imported ? "readback" : "lines"; R.line = null; R.draft = {}; return ctx.rerender();
         case "stage": {
           if (R.stage === "words") await saveNotice();
-          if (rec.recording) await rec.stop(); rec.clear(); R.line = null; R.word = null; R.draft = {}; R.stage = b.dataset.s; window.scrollTo(0, 0); return ctx.rerender();
+          if (rec.recording) await rec.stop(); rec.clear(); R.line = null; R.word = null; R.writing = false; R.draft = {}; R.stage = b.dataset.s; window.scrollTo(0, 0); return ctx.rerender();
         }
         case "startRec": return rec.start();
         case "stopRec": return rec.stop();
         case "clearRec": rec.clear(); return rerender();
         case "play": return play(b.dataset.id);
         case "playAll": return playAll();
-        case "editLine": rec.clear(); R.line = Number(b.dataset.i); R.draft = {}; return ctx.rerender();
-        case "cancelLine": rec.clear(); R.line = null; R.draft = {}; return ctx.rerender();
+        case "editLine": if (rec.recording) await rec.stop(); rec.clear(); R.writing = false; R.line = Number(b.dataset.i); R.draft = {}; return ctx.rerender();
+        case "cancelLine": if (rec.recording) await rec.stop(); rec.clear(); R.line = null; R.writing = false; R.draft = {}; return ctx.rerender();
+        case "writeLine": rec.clear(); R.line = null; R.writing = true; R.draft = {}; return ctx.rerender();
+        case "recLine": {
+          if (!rec.recording) { rec.clear(); R.next = nextPart(); return rec.start(); }
+          const audio = await keepClip("line"); if (!audio) return ctx.rerender();
+          const who = R.next || nextPart();
+          s.turns.push({ speaker: who, text: "", translation: "", audio });
+          R.next = s.speakers.find((p) => p.id !== who)?.id || who;
+          await saveScene(); return ctx.rerender();
+        }
         case "delLine": {
           if (!confirm("Remove this line and its recording?")) return;
           const [t] = s.turns.splice(Number(b.dataset.i), 1);
@@ -448,19 +483,21 @@ export function initRecord(ctx) {
         const sfrom = Number(v("sfrom")), sto = Number(v("sto"));
         R.scene = { id: uid("rs"), lang: PACK.id, source, orthography: v("orthography") || PACK.orthographies[0]?.id || "", access: v("access") || PACK.defaultAccess,
           ...(sfrom && sto ? { season: { from: sfrom, to: sto } } : {}), date: now.slice(0, 10), title: situation.charAt(0).toUpperCase() + situation.slice(1), situation, setting: v("setting"), tier: "recorded with a speaker",
-          speakers: [{ id: "A", name: v("a"), role: "" }, { id: "B", name: v("b"), role: "" }], turns: [], words: {}, curiosity: { title: "", body: "" },
+          speakers: [{ id: "A", name: v("a") || "Person 1", role: "" }, { id: "B", name: v("b") || "Person 2", role: "" }], turns: [], words: {}, curiosity: { title: "", body: "" },
           told_by: sp.id, variety: v("variety") || sp.variety, consent_id: sp.consent?.id || null, written_by: v("writer"), checked: null, created: now, updated: now };
         await saveScene(); R.stage = "lines"; R.line = null; R.draft = {}; return ctx.rerender();
       }
       if (id === "r-line") {
-        const text = nfc(v("text")); if (!text) return toast("Write the line as it is said.");
+        const text = nfc(v("text"));
         const editing = R.line !== null && R.line < R.scene.turns.length;
         const old = editing ? R.scene.turns[R.line] : null;
+        if (!text && !old?.audio && !rec.clip && !rec.recording) return toast("Write the line, or record it.");
         const audio = await keepClip("line");
         if (audio && old?.audio) await store.del("audio", old.audio);
         const turn = { speaker: v("part") || "A", text, translation: v("translation"), audio: audio || old?.audio || null };
         if (editing) R.scene.turns[R.line] = turn; else R.scene.turns.push(turn);
-        R.line = null; R.draft = {}; await saveScene(); return ctx.rerender();
+        R.next = R.scene.speakers.find((p) => p.id !== turn.speaker)?.id || null;
+        R.line = null; R.writing = false; R.draft = {}; await saveScene(); return ctx.rerender();
       }
       if (id === "r-word") {
         const gloss = v("gloss"); if (!gloss) return toast("Write what the word means here.");
@@ -474,6 +511,7 @@ export function initRecord(ctx) {
     } catch (e) { console.error(e); toast(e.message, 6000); }
   });
   document.addEventListener("change", (ev) => {
+    if (ev.target.name === "nextpart") R.next = ev.target.value;
     if (ev.target.id === "r-import" && ev.target.files[0]) importScene(ev.target.files[0]).catch((e) => toast(e.message, 6000));
     if (ev.target.name === "source" && ev.target.form?.getAttribute("id") === "r-setup") { R.draft.source = ev.target.value; const a = document.getElementById("r-archive"); if (a) a.hidden = ev.target.value !== "archive"; }
     if (ev.target.name === "situation" && ev.target.form?.getAttribute("id") === "r-setup") { const c = document.getElementById("r-custom"); if (c) c.hidden = ev.target.value !== "__custom"; }

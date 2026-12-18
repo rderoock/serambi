@@ -10,10 +10,10 @@ Purpose: test the two Enseña activities, recording scenes with speakers and hav
 
 Needs no model and no API key. The speaker must have agreed to recordings being kept.
 
-1. **Record a scene**: pick the speaker, your name as the one writing it down, what happens, and the two people in it.
-2. **Lines**: write each line as said, what it means, and record the speaker saying it.
-3. **Words**: tap words the speaker wants to explain, write what they say, and optionally record their explanation.
-4. **Read back**: play it to them. They confirm it, or you go back and change it. Any later change asks for a new confirmation.
+1. **Record a scene**: pick the speaker, what happens, and the two people in it.
+2. **Lines**: choose who speaks, press the red button, let them say the line, press it again. It switches to the other person for the next line. Tap **Write it down** under a line to add the words and what they mean, now or later.
+3. **Words**: tap words the speaker wants to explain, write what they say, and optionally record their explanation. This needs lines that are written down.
+4. **Listen back**: play it all to them. They confirm it, or you go back and change it. Any later change asks for a new confirmation.
 5. **Export** sends one file with text and audio. Learners see the scene under Past scenes, with who told it and who wrote it down.
 
 ### Correct the model

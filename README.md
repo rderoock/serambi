@@ -15,7 +15,7 @@ Serambi is also the prototype for **Enseña Común**, a learning tool for [Comú
 - **Join.** Play one part in a new version of the scene. Nobody corrects you; the other characters answer as people would, and you see how a speaker would have said it.
 
 **Teach** (with speakers, usually a younger person running the phone with an elder)
-- **Record a scene.** The speaker tells a short conversation. The younger person writes it down line by line, records the speaker saying each line, adds what the speaker says about words (in their own voice if they like), and reads it back for the speaker to confirm. Learners see who told it and who wrote it down. No model is involved.
+- **Record a scene.** The speaker tells a short conversation and the younger person records it line by line with one large button. Writing each line down can wait, or someone else can do it later. They can add what the speaker says about words, in the speaker's own voice if they like, and play it all back for the speaker to confirm. Learners see who told it and who wrote it down. No model is involved.
 - **Correct the model.** The model tries to speak, the speaker accepts or corrects each line, and the model uses the corrections for the rest of the session. This is the pilot described in [docs/PILOT.md](docs/PILOT.md).
 
 Speakers are added under a pseudonym, choose whether to be named, and say what their recordings may be used for. Deleting a speaker deletes everything recorded from them on the device.
@@ -36,7 +36,7 @@ Each community sets, in its own pack and on its own server, what differs between
 
 Open **https://rderoock.github.io/serambi/** on a phone or laptop and try three things: read the level 1 scene and tap a few words; in Settings, choose **On this device** and download the smaller model; then press **New scene**. Report what happened with the [test report form](https://github.com/rderoock/serambi/issues/new?template=test-report.md), or by email to rderoock@ucsc.edu if you don't use GitHub. Device and browser matter most: the in-browser model has not yet been run on real hardware.
 
-The app's screens can be switched to Spanish in Settings (**Language of the app**). Scenes and word notes stay in the language pack's own gloss language. To find screens still in English, open the app with `?i18n=missing` and run `missingStrings()` in the browser console.
+Circled question marks next to most controls explain them in plain words. The app's screens can be switched to Spanish in Settings (**Language of the app**). Scenes and word notes stay in the language pack's own gloss language. To find screens still in English, open the app with `?i18n=missing` and run `missingStrings()` in the browser console.
 
 ## Other languages
 
