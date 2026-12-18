@@ -23,6 +23,20 @@ export default {
     notes: "",
   },
 
+  // Varieties a recording can be tagged with, named as the community names them (towns, families, dialect areas).
+  varieties: [],
+
+  // Who may see a shared recording. The community server enforces these; the steward's people.json lists who
+  // holds each level. Add family, clan, gender or ceremonial levels as the community's protocols need.
+  // Local Contexts Traditional Knowledge labels can be named in the label.
+  access: [
+    { id: "public", label: "Anyone" },
+    { id: "community", label: "Community members" },
+    { id: "restricted", label: "Stewards only" },
+  ],
+  defaultAccess: "community",
+  seasonal: false, // true offers "only shown in these months", for stories told in one season
+
   // Scenes in this variety: where they happen, what people do. Write it as a guide to the speech, not about it.
   styleGuide: `FILL IN: this variety as spoken
 - FILL IN: what is ordinary in speech here, and what a learner should not be taught as ordinary.

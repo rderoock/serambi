@@ -203,3 +203,5 @@ li.editing { background: var(--hl); border-radius: 8px; }
 .heard { margin: 6px 0 0; font-family: var(--sans); font-size: .9rem; }
 .heard .hit { color: #9fe0b5; }
 .heard .miss { color: #ffb3ad; text-decoration: underline wavy; text-underline-offset: 3px; }
+.palette { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.palette button { min-width: 2.4em; padding: 6px 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 8px; font-size: 1.05rem; }

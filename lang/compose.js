@@ -26,6 +26,19 @@ export function compose(base, variety) {
     scenes: variety.scenes || base.scenes || [],          // scenes written by speakers
     glossLanguage: variety.glossLanguage || base.glossLanguage || "English",  // the language glosses and translations are written in
     askStarters: variety.askStarters || base.askStarters || [],
+    // The community's language profile. What differs between, say, Washo, Chochenyo, O'odham, Tu'un Savi,
+    // Rarámuri and Ngäbere is set here, by the community, never inferred. See docs/COMMUNITIES.md.
+    vitality: variety.vitality || base.vitality || "spoken",            // "spoken" | "reawakening" (no first-language speakers; learners and archives carry it)
+    varieties: variety.varieties || base.varieties || [],               // named varieties a recording can be tagged with
+    orthographies: variety.orthographies || base.orthographies || [],   // [{ id, name, chars: ["ʼ", "ü"], note }]; chars become an input palette
+    sources: variety.sources || base.sources || ["speaker", "learner", "archive"], // who or what a recording comes from
+    access: variety.access || base.access || [                          // access levels; the community server enforces them
+      { id: "public", label: "Anyone" },
+      { id: "community", label: "Community members" },
+      { id: "restricted", label: "Stewards only" },
+    ],
+    defaultAccess: variety.defaultAccess || base.defaultAccess || "community",
+    seasonal: !!(variety.seasonal ?? base.seasonal),                    // offer a "only shown in these months" setting
     // The charter: what the model may do with this language, and who stands behind the pack.
     // Defaults are the permissive ones for a language models already handle. A pack for a language they
     // do not (see lang/_template) turns these off.

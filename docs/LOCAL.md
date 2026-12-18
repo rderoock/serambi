@@ -76,3 +76,13 @@ python3 local/serve.py --lan --cert cert.pem --key key.pem --whisper http://127.
 Then set the server URL in the app to `/stt/v1/audio/transcriptions`. This is also the route for a community's own speech model trained with Aprende.
 
 To let phones download the on-device speech models from the community server instead of Hugging Face and jsDelivr, add `--speech` when copying models: `node local/fetch-models.mjs --speech`.
+
+## Sharing scenes on a community server
+
+To let phones share confirmed scenes under the community's rules, give the server a data folder (on an encrypted disk) and a `people.json` written by the steward:
+
+```
+python3 local/serve.py --lan --cert cert.pem --key key.pem --data /srv/enseña --people /srv/people.json
+```
+
+`local/community.py` explains `people.json`: a code per person, their roles, which roles may hear each access level, and who may share or withdraw. In the app, each person joins under Teach › Community server with their code. Tests: `cd local && python3 -m pytest test_community.py -q`.

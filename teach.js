@@ -3,6 +3,7 @@
 import * as store from "./engine/store.js";
 import { MODES, teachSystem, teachUser, retrieve } from "./engine/teach-prompt.js";
 import { initRecord } from "./record.js";
+import { palette, paletteChars, nfc } from "./engine/palette.js";
 
 export function initTeach(ctx) {
   const { PACK, esc, toast } = ctx;
@@ -88,7 +89,7 @@ export function initTeach(ctx) {
       id, session_id: s.id, community: s.community, variety: s.variety, speaker_id: s.speaker_id, facilitator_id: s.facilitator_id,
       situation: s.situation, mode: s.mode, context: T.turns.map((t) => t.id),
       model_attempt: c.attempt, model_gloss: c.gloss, verdict,
-      correction_text: verdict === "accepted" ? "" : correction, correction_audio: audioId, reason, reply,
+      correction_text: verdict === "accepted" ? "" : nfc(correction), correction_audio: audioId, reason, reply,
       orthography: PACK.orthography || "standard", consent_id: speaker?.consent?.id || null,
       model_version: `${ctx.getSettings().provider}:${ctx.getSettings().model}`, used: c.used, retrieved: c.retrieved,
       timestamp: new Date().toISOString(),
@@ -158,7 +159,7 @@ export function initTeach(ctx) {
       <p class="sub">Only if they want to be named on scenes they tell. Otherwise the pseudonym is shown.</p>
       <label>Variety <input name="variety" value="${esc(PACK.shortName)}"></label>
       <h4>What they agree to</h4>
-      <label class="check"><input type="checkbox" name="improve" required> Recordings and corrections are used to test and improve this tool</label>
+      <label class="check"><input type="checkbox" name="improve"> Recordings and corrections are used to test and improve this tool</label>
       <label class="check"><input type="checkbox" name="document"> Recordings can be kept as language documentation</label>
       <label class="check"><input type="checkbox" name="train"> Corrections can be used to train a language model</label>
       <label class="check"><input type="checkbox" name="share"> Material can be shared outside this project</label>
@@ -191,7 +192,8 @@ export function initTeach(ctx) {
   }
 
   function renderSetup() {
-    const sp = T.speakers.map((p) => `<option value="${esc(p.id)}">${esc(p.id)} (${esc(p.variety)})</option>`).join("");
+    const sp = T.speakers.filter((p) => p.consent?.improve).map((p) => `<option value="${esc(p.id)}">${esc(p.id)} (${esc(p.variety)})</option>`).join("");
+    if (!sp) return `<h1>New session</h1><p>Sessions are used to test and improve the tool. No speaker has agreed to that yet; they can still record scenes as documentation.</p><div class="controls"><button data-t="home">Back</button></div>`;
     const sit = situations.map((s) => `<option>${esc(s)}</option>`).join("");
     const modes = Object.entries(MODES).map(([k, v]) => `<option value="${k}" ${k === "gloss" ? "selected" : ""}>${esc(v)}</option>`).join("");
     return `<h1>New session</h1>
@@ -211,7 +213,7 @@ export function initTeach(ctx) {
     const ask = s.mode === "ask";
     const label = { corrected: "How would they say it?", rejected: "What should it have been? (optional)", elicited: "What did they say?", accepted: "" }[v];
     return `<form class="card" id="t-turn">
-      ${v !== "accepted" ? `<label>${label}<textarea name="correction" rows="2" autocapitalize="sentences">${esc(T.draft.correction || "")}</textarea></label>
+      ${v !== "accepted" ? `${palette(paletteChars(PACK), esc)}<label>${label}<textarea name="correction" rows="2" autocapitalize="sentences" data-lang-text>${esc(T.draft.correction || "")}</textarea></label>
       <label>Why, if they said (optional)<input name="reason" autocomplete="off" value="${esc(T.draft.reason || "")}"></label>` : ""}
       <div class="recrow">
         ${T.recording ? `<button type="button" class="recbtn on" data-t="stopRec">■ Stop</button><span class="sub">Recording…</span>`
@@ -312,6 +314,7 @@ export function initTeach(ctx) {
       if (fid === "t-speaker") {
         const id = String(fd.get("pseudonym")).trim();
         if (T.speakers.some((p) => p.id === id)) return toast("That pseudonym is taken.");
+        if (!fd.get("improve") && !fd.get("document")) return toast("They need to agree to at least testing or documentation for anything to be kept.");
         const consent = { id: uid("c"), date: new Date().toISOString(), improve: !!fd.get("improve"), document: !!fd.get("document"), train: !!fd.get("train"), share: !!fd.get("share") };
         await store.put("speakers", { id, credit: String(fd.get("credit") || "").trim(), variety: String(fd.get("variety") || PACK.shortName).trim(), consent });
         await Rec.refresh();

@@ -27,4 +27,15 @@ export default {
 
   // How the root of a word is written down, and any conventions for it.
   rootNotes: "",
+
+  // "spoken" if there are first-language speakers; "reawakening" if the language is carried by learners and
+  // archives (many California languages). Reawakening packs ask for the source of every line and never call
+  // a learner's line a speaker's.
+  vitality: "spoken",
+
+  // Spelling systems in use. More than one is normal (O'odham has two; Mixtec spelling differs by town).
+  // chars become buttons above every text box, for letters phone keyboards lack. Leave chars empty if none.
+  orthographies: [
+    // { id: "practical", name: "FILL IN: the spelling system's name", chars: ["FILL IN"], note: "" },
+  ],
 };

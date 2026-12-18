@@ -370,7 +370,7 @@ function renderScene() {
       <div class="tier">${esc(s.tier || "")}${isSample ? " · sample" : ""}</div>
       <h1>${esc(s.title)}</h1>
       <p class="setting">${esc(s.setting || "")}</p>
-      ${s.credit ? `<p class="credit">Told by ${esc(s.credit.told)}${s.credit.written ? `, written down by ${esc(s.credit.written)}` : ""}. ${s.credit.checked ? `Confirmed by ${esc(s.credit.checked.by)}.` : `<b>Not yet confirmed by the speaker.</b>`}</p>` : ""}
+      ${s.credit ? `<p class="credit">${creditLine(s)}</p>` : ""}
       <p class="cast">${cast}</p>
       <div class="controls">
         ${canSpeak() || s.turns.some((t) => t.audio) ? `<button data-action="playall">▶︎ Play scene</button>` : ""}
@@ -696,6 +696,16 @@ async function downloadStt() {
     state.settings = { ...state.settings, sttModel: m, sttReady: m }; save(KEY.settings, state.settings);
     toast("The speech model is ready on this device."); render();
   } catch (e) { console.error(e); bar.hidden = true; txt.textContent = `Couldn't load it: ${e.message}`; }
+}
+
+function creditLine(s) {
+  const c = s.credit, src = c.source || s.source || {}, by = c.shared_by ? ` Shared by ${esc(c.shared_by)}.` : "";
+  const who = src.type === "archive" ? `From an archive: ${esc(src.citation || "source not given")}${src.permission ? `, used with permission of ${esc(src.permission)}` : ""}`
+    : src.type === "learner" ? `Said by ${esc(c.told)}, a learner`
+    : `Told by ${esc(c.told)}`;
+  const checked = c.checked ? (src.type === "archive" ? "Checked against the source." : src.type === "learner" ? "Checked with the language program." : `Confirmed by ${esc(c.checked.by)}.`)
+    : `<b>${src.type === "speaker" || !src.type ? "Not yet confirmed by the speaker." : "Not yet checked."}</b>`;
+  return `${who}${c.written ? `, written down by ${esc(c.written)}` : ""}. ${checked}${by}`;
 }
 
 // ---------- grammar of a line ----------

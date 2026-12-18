@@ -28,6 +28,10 @@ Speakers are added under a pseudonym, choose whether to be named, and say what t
 
 To serve the app and a model from one machine, such as a community server, see [docs/LOCAL.md](docs/LOCAL.md).
 
+## Communities and languages
+
+Each community sets, in its own pack and on its own server, what differs between languages: whether there are first-language speakers, where a line comes from (speaker, learner or archive), spelling systems and their letters, varieties, who may hear what, and in which season. A community server can share confirmed scenes between phones under those rules, and withdrawing a scene removes it everywhere at the next sync. See [docs/COMMUNITIES.md](docs/COMMUNITIES.md), which also explains how this differs from Mukurtu.
+
 ## Help test it
 
 Open **https://rderoock.github.io/serambi/** on a phone or laptop and try three things: read the level 1 scene and tap a few words; in Settings, choose **On this device** and download the smaller model; then press **New scene**. Report what happened with the [test report form](https://github.com/rderoock/serambi/issues/new?template=test-report.md), or by email to rderoock@ucsc.edu if you don't use GitHub. Device and browser matter most: the in-browser model has not yet been run on real hardware.
