@@ -5,6 +5,7 @@ Keys are lowercased surface forms exactly as they appear in the text, punctuatio
 - root: the base word. ${pack.rootNotes || ""}
 - affixes: list like ["ber-"], ["meN-", "-kan"], ["se-"]; empty if none. Reduplication is "REDUP".
 - formation: one short line on how the word is built and what the affix does to the meaning, or "".
+- grammar: part of speech and its job in this sentence, in a few words (for example "verb, active meN- form, takes an object" or "particle softening a request").
 - gloss: short ${pack.glossLanguage} meaning in this context.
 - origin: { "layer": one of ${pack.originLayers.join(" | ")}, "detail": source word and a few words of history, "confidence": high | medium | low }. If unsure, say Unknown or low. Never invent a source form.
 - social: one short line on what choosing this word signals (register, relationship, tone), or "".
@@ -137,5 +138,23 @@ ${WORD_SCHEMA(pack)}
 If the input is an affix or fragment such as meN-, di-, -kan or ber-, treat that item itself as the entry: root is the affix as written, formation says what it does to a root and how its form shifts before different sounds, gloss gives its function.
 
 OUTPUT
-Return ONLY a JSON object keyed by the lowercased input: { "word": { "root": "", "affixes": [], "formation": "", "gloss": "", "origin": { "layer": "", "detail": "", "confidence": "" }, "social": "", "variety": "" } }`;
+Return ONLY a JSON object keyed by the lowercased input: { "word": { "root": "", "affixes": [], "formation": "", "grammar": "", "gloss": "", "origin": { "layer": "", "detail": "", "confidence": "" }, "social": "", "variety": "" } }`;
+}
+
+// Grammar of one line, on demand.
+export function lineGrammarSystem(pack) {
+  return `You explain the grammar of one spoken line of ${pack.name} to an adult learner.
+
+THE LEARNER
+${pack.learner}
+
+${pack.styleGuide}
+
+Explain how this line is built: word order, what each affix or particle is doing, how tense, aspect, politeness or questions are marked, and what is left unsaid. Plain words; name a grammatical term only when you also say what it means. Point out where it differs from ${pack.glossLanguage}. Never invent rules; if a usage is informal or regional, say so.
+
+OUTPUT
+Return ONLY a JSON object: { "pattern": "one short line naming the structure", "notes": ["2 to 4 short points, each one or two sentences"] }`;
+}
+export function lineGrammarUser(line, translation, context) {
+  return `Line: ${line}\nMeaning: ${translation}\nThe lines around it:\n${context}`;
 }

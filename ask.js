@@ -20,7 +20,7 @@ export function initAsk({ PACK, esc, toast, canSpeak, configured, complete, getS
 
   // **bold**, *words of the language* (each tappable for its analysis), line breaks. Escape everything the model wrote.
   function fmt(text) {
-    const sentences = text.split(/(?<=[.!?])\s+|\n+/).map((x) => x.replace(/\*+/g, ""));
+    const sentences = text.replace(/([.!?])\s+/g, "$1\n").split(/\n+/).map((x) => x.replace(/\*+/g, ""));
     const slots = [], hold = (html) => `\u0001${slots.push(html) - 1}\u0001`;
     let raw = text.replace(/\*\*([^*\n]+)\*\*/g, (_, t) => hold(`<b>${esc(t)}</b>`));
     raw = raw.replace(/\*([^*\n]+)\*/g, (_, ph) => {

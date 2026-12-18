@@ -1,7 +1,8 @@
 import { loadPack, listPacks } from "./lang/index.js";
 import { PROVIDERS, complete, extractJSON } from "./engine/providers.js";
 import { BROWSER_MODELS, webgpuStatus, ensureEngine, removeModel, modelSource } from "./engine/browser-model.js";
-import { sceneSystem, sceneUser, joinSystem, wordSystem } from "./engine/prompts.js";
+import { sceneSystem, sceneUser, joinSystem, wordSystem, lineGrammarSystem, lineGrammarUser } from "./engine/prompts.js";
+import { createRecorder } from "./engine/recorder.js";
 import { initTeach } from "./teach.js";
 import { initAsk } from "./ask.js";
 import { LEVELS, SCENES_PER_LEVEL, levelOf } from "./engine/levels.js";
@@ -36,6 +37,9 @@ const state = {
   join: null,                     // active role-play
   showAllEnglish: false,
   busy: false,
+  revealed: {},                   // listen-first: lines whose text the learner has opened, per scene
+  myClips: {},                    // listen-first: the learner's own takes, in memory only
+  sayRec: null,                   // which line is being recorded
   next: load(KEY.next, null),     // a scene written ahead of time, so "New scene" opens at once
   prefetching: null,              // the promise of the scene being written in the background
 };
@@ -335,11 +339,24 @@ function renderScene() {
       <button data-level="${lv.n + 1}" ${lv.n === LEVELS.length ? "disabled" : ""}>Harder</button>
     </div>${ready ? `<div class="banner">You've done ${scenesAtLevel(lv.n)} scenes at this level. <button class="link" data-level="${lv.n + 1}">Try level ${lv.n + 1}: ${esc(levelOf(lv.n + 1).name)}</button></div>` : ""}`;
 
-  const turns = s.turns.map((t, i) => `<div class="turn ${t.speaker === s.speakers[0]?.id ? "left" : "right"}" data-i="${i}">
-      <div class="who">${esc(byId[t.speaker]?.name || t.speaker)} ${playBtn(`data-say="${i}"`, "Play", !!t.audio)}</div>
-      <div class="line">${wordButtons(t.text, s.words, `s:${i}`, s.lite && POLICY.modelAnalyses)}</div>
-      <div class="en ${state.showAllEnglish ? "shown" : ""}">${esc(t.translation)}</div>
-    </div>`).join("");
+  const audible = canSpeak() || s.turns.every((t) => t.audio);
+  const lf = state.settings.listenFirst && audible;
+  const shown = (state.revealed[s.id] ||= new Set());
+  const grammarOk = (t) => t.grammar || (POLICY.modelAnalyses && configured());
+  const turns = s.turns.map((t, i) => {
+    const hide = lf && !shown.has(i), key = `${s.id}:${i}`, mine = state.myClips[key], rec = state.sayRec === key;
+    return `<div class="turn ${t.speaker === s.speakers[0]?.id ? "left" : "right"}" data-i="${i}">
+      <div class="who">${esc(byId[t.speaker]?.name || t.speaker)} ${playBtn(`data-say="${i}"`, "Play", !!t.audio)}${grammarOk(t) ? ` <button class="link small" data-grammar="${i}">Grammar</button>` : ""}</div>
+      ${hide ? `<div class="line listen">
+          <button data-sayit="${i}" class="${rec ? "rec" : ""}">${rec ? "■ Stop" : "● Say it"}</button>
+          ${mine ? `<button data-mine="${i}">▶︎ You</button><button data-compare="${i}">Compare</button>` : ""}
+          <button class="link" data-reveal="${i}">Show text</button>
+        </div>`
+      : `<div class="line">${wordButtons(t.text, s.words, `s:${i}`, s.lite && POLICY.modelAnalyses)}</div>
+        ${lf && mine ? `<div class="controls small"><button data-mine="${i}">▶︎ You</button><button data-compare="${i}">Compare</button></div>` : ""}`}
+      <div class="en ${state.showAllEnglish && !hide ? "shown" : ""}">${esc(t.translation)}</div>
+    </div>`;
+  }).join("");
 
   const cast = s.speakers.map((p) => `<span><b>${esc(p.name)}</b> ${esc(p.role || "")}</span>`).join(" · ");
   const cur = s.curiosity?.body ? `<details class="curiosity"><summary>${esc(s.curiosity.title || "Curiosity")}</summary><p>${esc(s.curiosity.body)}</p></details>` : "";
@@ -356,11 +373,12 @@ function renderScene() {
       <div class="controls">
         ${canSpeak() || s.turns.some((t) => t.audio) ? `<button data-action="playall">▶︎ Play scene</button>` : ""}
         <button data-action="english">${state.showAllEnglish ? "Hide" : "Show"} ${esc(PACK.glossLanguage)}</button>
+        ${audible ? `<button data-action="listenfirst">${lf ? "Show all text" : "Listen first"}</button>` : ""}
         ${POLICY.ask ? `<button data-action="askscene">Ask about this</button>` : ""}
       </div>
     </header>
     <div class="turns">${turns}</div>
-    <p class="hint">Tap a word to take it apart. Tap a line's empty space for its translation.</p>
+    <p class="hint">${lf ? "Listen, then say each line before you read it. Your recordings stay on this device and are gone when you leave the page. Checking your speech automatically is coming." : "Tap a word to take it apart. Tap a line's empty space for its translation."}</p>
     ${cur}
     ${POLICY.modelWritesLanguage ? `<section class="joinbox">
       <h4>Join the scene</h4>
@@ -532,6 +550,7 @@ function openSheet(info, surface, ctx) {
         <p><span class="rootchip">${esc(info.root || surface)}</span> ${aff.map((a) => `<span class="aff">${esc(a)}</span>`).join(" ")} ${!differs && !aff.length ? `<span class="sub">bare root</span>` : ""}</p>
         ${info.formation ? `<p>${esc(info.formation)}</p>` : ""}
       </section>
+      ${info.grammar ? `<section><h4>Grammar</h4><p>${esc(info.grammar)}</p></section>` : ""}
       <section><h4>Origin</h4>
         <p><span class="layer l-${layer.toLowerCase()}">${layer}</span> ${esc(o.detail || "")} ${o.confidence ? `<span class="conf">${esc(o.confidence)} confidence</span>` : ""}</p>
       </section>
@@ -647,6 +666,48 @@ function toast(msg, ms = 4000) {
 }
 
 // ---------- events ----------
+// ---------- grammar of a line ----------
+async function openGrammar(i) {
+  const s = sceneToShow(), t = s.turns[i];
+  const show = (g) => {
+    $("#sheet").innerHTML = `<div class="sheet-body"><h2>${esc(t.text)}</h2><p class="gloss">${esc(t.translation || "")}</p>
+      <section><h4>How it's built</h4><p><b>${esc(g.pattern || "")}</b></p>${(g.notes || []).map((n) => `<p>${esc(n)}</p>`).join("")}</section>
+      ${s.credit ? "" : `<p class="sub">Written by a model. Check it with a speaker.</p>`}</div>`;
+    $("#sheet").classList.add("open"); $("#scrim").classList.add("open");
+  };
+  if (t.grammar) return show(t.grammar);
+  if (!POLICY.modelAnalyses || !configured()) return toast("Grammar notes for this line need a model. Set one up in Settings.");
+  setLoading("Looking at the grammar…");
+  try {
+    const ctx = s.turns.slice(Math.max(0, i - 2), i + 3).map((x) => x.text).join("\n");
+    const text = await complete(state.settings, { system: lineGrammarSystem(PACK), maxTokens: 800, messages: [{ role: "user", content: lineGrammarUser(t.text, t.translation || "", ctx) }] });
+    t.grammar = extractJSON(text);
+    if (state.scenes.includes(s)) save(KEY.scenes, state.scenes);
+    show(t.grammar);
+  } catch (e) { toast(`Couldn't explain it. ${e.message}`, 6000); }
+  finally { setLoading(null); }
+}
+
+// ---------- listen first ----------
+const sayRecorder = createRecorder(() => {
+  if (!sayRecorder.recording && state.sayRec && sayRecorder.clip) {
+    const old = state.myClips[state.sayRec]; if (old) URL.revokeObjectURL(old);
+    state.myClips[state.sayRec] = sayRecorder.clip.url; sayRecorder.clip = null;   // keep the URL; the recorder forgets it
+    state.sayRec = null;
+  }
+  render();
+}, (msg) => { state.sayRec = null; toast(msg, 6000); render(); });
+function playTurn(i, onend) {
+  const s = sceneToShow(), turn = s.turns[i];
+  highlightTurn(i);
+  if (turn.audio) return playAudio(turn.audio, onend);
+  if (!canSpeak()) return onend?.();
+  speechSynthesis.cancel();
+  const u = utter(turn.text, s.speakers.find((p) => p.id === turn.speaker)?.gender);
+  u.onend = () => onend?.(); u.onerror = () => onend?.();
+  speechSynthesis.speak(u);
+}
+
 document.addEventListener("click", (ev) => {
   const t = ev.target.closest("button, a, .turn");
   if (!t) return;
@@ -659,6 +720,16 @@ document.addEventListener("click", (ev) => {
     if (turn.audio) return playAudio(turn.audio);
     return speak(turn.text, s.speakers.find((p) => p.id === turn.speaker)?.gender);
   }
+  if (t.dataset.grammar !== undefined) return openGrammar(Number(t.dataset.grammar));
+  if (t.dataset.reveal !== undefined) { (state.revealed[sceneToShow().id] ||= new Set()).add(Number(t.dataset.reveal)); return render(); }
+  if (t.dataset.sayit !== undefined) {
+    const key = `${sceneToShow().id}:${t.dataset.sayit}`;
+    if (state.sayRec === key) return sayRecorder.stop();
+    if (state.sayRec) return toast("Stop the other recording first.");
+    state.sayRec = key; return sayRecorder.start();
+  }
+  if (t.dataset.mine !== undefined) return playAudio(state.myClips[`${sceneToShow().id}:${t.dataset.mine}`]);
+  if (t.dataset.compare !== undefined) { const i = Number(t.dataset.compare); return playTurn(i, () => playAudio(state.myClips[`${sceneToShow().id}:${i}`])); }
   if (t.dataset.speak) return speak(t.dataset.speak, t.dataset.gender);
   if (t.dataset.audio) return playAudio(t.dataset.audio);
   if (t.dataset.filter) { state.atlasFilter = t.dataset.filter; return render(); }
@@ -682,6 +753,9 @@ document.addEventListener("click", (ev) => {
     }
     case "askscene": { const c = sceneContext(); return c && Ask.open(c); }
     case "english": state.showAllEnglish = !state.showAllEnglish; return render();
+    case "listenfirst":
+      state.settings = { ...state.settings, listenFirst: !state.settings.listenFirst }; save(KEY.settings, state.settings);
+      state.revealed[sceneToShow().id] = new Set(); return render();
     case "new": return generateScene();
     case "hints": state.join.showHints = !state.join.showHints; return render();
     case "leave": state.join = null; return go("scene");
