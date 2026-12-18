@@ -40,7 +40,7 @@ Circled question marks next to most controls explain them in plain words. The ap
 
 ## Other languages
 
-A language pack holds what the app knows about one language and one community's way of speaking it, and the rules the community set for it. For languages that models handle poorly, the pack is written by speakers and the model is switched off. See [docs/PACKS.md](docs/PACKS.md). A pack is also a plain folder of JSON and recordings that Aprende and other programs can read, with each speaker's consent attached to their scenes: [docs/PACK-FORMAT.md](docs/PACK-FORMAT.md). **Teach** exports and imports packs, and Settings opens one from a folder.
+A language pack holds what the app knows about one language and one community's way of speaking it, and the rules the community set for it. For languages that models handle poorly, the pack is written by speakers and the model is switched off. See [docs/PACKS.md](docs/PACKS.md). A pack is also a plain folder of JSON and recordings that Aprende and other programs can read, with each speaker's consent attached to their scenes: [docs/PACK-FORMAT.md](docs/PACK-FORMAT.md). **Teach** exports and imports packs, and Settings opens one from a folder. A language program with ELAN files, a FLEx dictionary or a Mukurtu export can bring them in, and write training data only from what its speakers agreed to: [docs/BRING-YOUR-DATA.md](docs/BRING-YOUR-DATA.md).
 
 ## Limits
 

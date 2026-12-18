@@ -94,6 +94,16 @@ if (isFolder) {
     if (!it.access) err(`${path}: no access level`);
     else if (levels.size && !levels.has(it.access) && it.access !== "restricted") unmapped.add(it.access);
     if (!it.consent) noConsent++;
+    else {
+      const c = it.consent, who = c.speakers || [];
+      if (c.withdrawn && (c.improve || c.document || c.train || c.share)) err(`${path}: consent is marked withdrawn but still allows something`);
+      if (!c.withdrawn && (c.improve || c.document || c.train || c.share)) {
+        const missing = (it.speakers || []).filter((s) => !who.includes(s));
+        if (missing.length) err(`${path}: consent does not cover everyone on the recording: ${missing.join(", ")}`);
+        if (!c.by || !c.date) warn(`${path}: consent does not say who asked or when`);
+      }
+    }
+    for (const t of it.transcript?.tiers || []) for (const a of t.annotations || []) if (a.start != null && a.end != null && a.end < a.start) { err(`${path}: tier "${t.id}" annotation ${a.id} ends before it starts`); break; }
   }
   if (noConsent) warn(`${noConsent} item${noConsent > 1 ? "s have" : " has"} no consent record, so none of ${noConsent > 1 ? "them" : "it"} may be used for any model`);
   if (unmapped.size) warn(`access levels not defined in this pack, so closed to everyone but the steward until added: ${[...unmapped].slice(0, 8).join(", ")}`);

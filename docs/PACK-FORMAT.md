@@ -77,6 +77,6 @@ A program that reads a pack follows these, and the `charter`. Aprende uses a rec
 | Archivo Común | In design. It would keep a pack over the long term, with crosswalks to the systems a community already uses (Mukurtu, Local Contexts, RO-Crate): see [PACK-ARCHIVE.md](PACK-ARCHIVE.md). |
 | Sala Común, Morral Común | Do not read packs yet. Sala would caption in the pack's language using the model Aprende trained for it. |
 
-A pack holds short scenes. A whole archive needs more than scenes, and [PACK-ARCHIVE.md](PACK-ARCHIVE.md) is the draft for it.
+A pack holds short scenes. A whole archive needs more than scenes, and [PACK-ARCHIVE.md](PACK-ARCHIVE.md) is the draft for it. A language program that already keeps its work in ELAN, FLEx or Mukurtu can bring it in, and write training data from what its speakers agreed to: [BRING-YOUR-DATA.md](BRING-YOUR-DATA.md).
 
 A public repository publishes whatever is committed to it. Do not put a community's pack there unless the community decided to; `charter.sharing` is where it says what may leave.

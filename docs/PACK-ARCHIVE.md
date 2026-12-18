@@ -12,8 +12,9 @@ No single archive standard fits every community. RO-Crate and its language profi
 | [Local Contexts](https://localcontexts.org) labels | Mukurtu, Omeka S, Dataverse and DataCite all show them | The community's access levels carry a label or project link, so any of those systems shows the same protocol | In the pack format as an optional field (below) |
 | [RO-Crate](https://www.researchobject.org/ro-crate/) 1.2 with the LDAC language profile | PARADISEC and the Language Data Commons of Australia, and repositories that take crates | The catalogue of a pack, for handing a collection to an institutional repository | Designed here, not built |
 | [AILLA](https://ailla.utexas.edu) | Archive of the Indigenous Languages of Latin America, with Spanish and English access | Graded access levels 1 to 4 map onto a pack's access levels. Its deposit format has not been checked | Not designed |
-| ELAN and FLEx files | Fieldwork transcripts and dictionaries | Carried as files in the pack and linked to their recordings. Not converted | Not built |
-| Spanish and English sentence pairs | AmericasNLP shared tasks and models for Indigenous languages of the Americas | Pairs the speaker allowed for training, for Aprende | Aprende reads these today |
+| [ELAN](https://archive.mpi.nl/tla/elan) `.eaf` | Fieldwork transcripts, in many language programs | Tiers, participants and every annotation come in as an item with its recording, and go back out as an `.eaf`. A scene exports as one timeline | Import and export built (`local/import-elan.mjs`, `local/export-elan.mjs`), tested on invented files only |
+| [LIFT](https://github.com/sillsdev/lift-standard) | Dictionaries kept in FLEx and WeSay | Entries come in with their audio, pictures, examples and glosses, and go out for the access levels named | Import and export built (`local/import-lift.mjs`, `local/export-lift.mjs`), tested on invented files only |
+| Speech and sentence-pair training sets | AmericasNLP shared tasks, ASR and translation projects for Indigenous languages | Clips and pairs only from what each speaker agreed to train on: `audiofolder` layout and `pairs.tsv` | `local/export-training.mjs`. Aprende also reads pairs from packs |
 
 Local Contexts is the one shared protocol layer. Its labels are made by communities, it works across all of the systems above, and Creative Commons and Local Contexts publish guidance for Indigenous collections in Spanish as well as English. The pack should point to labels, not invent its own.
 
@@ -72,7 +73,9 @@ Beyond scenes, a pack lists `items` in `pack.json`: paths to `items/<id>.json`, 
 - **`consent: null` means no model may use the item.** Mukurtu and the other systems record who may see an item, not what a speaker agreed to for tools and models. An importer never invents consent. A speaker's agreement is added later, by the community, item by item.
 - **Imports never open anything.** An item arrives at the access level of its protocol, and an unmapped protocol is a level only the steward can see. Several protocols, or none, arrive as `restricted`.
 
-Serambi and Aprende do not read items yet and ignore them. `node local/check-pack.mjs <folder>` checks them.
+An item that came from ELAN is a `recording` with a `transcript` (`format: "elan"`: tiers, linguistic types, vocabularies, and each annotation with `start` and `end` in milliseconds, or a `ref` to the annotation it describes) and a list of `speakers`. An item that came from LIFT is an `entry` with its full structure under `lift`. Once a community has asked, the item's `consent` becomes `{ improve, document, train, share, speakers, by, date }`, written by `node local/set-consent.mjs`, or `{ ..., withdrawn, by }` all false after a withdrawal. A consent that does not name every `speakers` entry is an error in the check, and a training export skips it.
+
+Serambi and Aprende do not read items yet and ignore them. `node local/check-pack.mjs <folder>` checks them. [BRING-YOUR-DATA.md](BRING-YOUR-DATA.md) says how to bring in a program's own files.
 
 ### Importing from Mukurtu
 
@@ -109,7 +112,7 @@ Working offline is a choice made ahead of time: the person asks the server for a
 
 ## What would be built, in order
 
-1. ELAN files, and a real Mukurtu export to test the importer against. The importer for Mukurtu words and items exists.
+1. Real ELAN, FLEx and Mukurtu exports to test the importers against. The importers and the ELAN, LIFT and training-set exports exist, on invented files.
 2. The server builds a person's catalogue (a detached crate, or the pack's own listing) from the full archive.
 3. Range requests and a cache in Serambi, and a screen that lists archive items beside scenes.
 4. A converter from a v1 pack to a crate, checked against the LDAC validator (`ldac-check`), for communities whose repository takes crates.
