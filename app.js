@@ -3,6 +3,7 @@ import { PROVIDERS, complete, extractJSON } from "./engine/providers.js";
 import { BROWSER_MODELS, webgpuStatus, ensureEngine, removeModel, modelSource } from "./engine/browser-model.js";
 import { sceneSystem, sceneUser, joinSystem, wordSystem, lineGrammarSystem, lineGrammarUser } from "./engine/prompts.js";
 import { createRecorder } from "./engine/recorder.js";
+import { STT_MODELS, DEFAULT_STT_MODEL, sttRoute, sttSource, loadDeviceAsr, transcribe, compareSpeech } from "./engine/stt.js";
 import { initTeach } from "./teach.js";
 import { initAsk } from "./ask.js";
 import { LEVELS, SCENES_PER_LEVEL, levelOf } from "./engine/levels.js";
@@ -40,6 +41,7 @@ const state = {
   revealed: {},                   // listen-first: lines whose text the learner has opened, per scene
   myClips: {},                    // listen-first: the learner's own takes, in memory only
   sayRec: null,                   // which line is being recorded
+  heard: {},                      // listen-first: what speech recognition heard for each take
   next: load(KEY.next, null),     // a scene written ahead of time, so "New scene" opens at once
   prefetching: null,              // the promise of the scene being written in the background
 };
@@ -316,7 +318,7 @@ function render() {
   if (state.view === "ask" && !POLICY.ask) state.view = "scene";
   const views = { scene: renderScene, join: renderJoin, atlas: renderAtlas, history: renderHistory, settings: renderSettings, teach: () => Teach.render(), ask: () => Ask.render() };
   $("#main").innerHTML = (views[state.view] || renderScene)();
-  if (state.view === "settings") { refreshVoiceUi(); refreshGpuInfo(); }
+  if (state.view === "settings") { refreshVoiceUi(); refreshGpuInfo(); sttSource().then((src) => { if (src === "community" && $("#sttSrc")) $("#sttSrc").textContent = "It downloads once, from the community server this page comes from."; }); }
 }
 
 const playBtn = (attrs, label = "Play", hasAudio = false) => canSpeak() || hasAudio ? `<button class="icon" ${attrs} aria-label="${label}">▶︎</button>` : "";
@@ -351,9 +353,9 @@ function renderScene() {
           <button data-sayit="${i}" class="${rec ? "rec" : ""}">${rec ? "■ Stop" : "● Say it"}</button>
           ${mine ? `<button data-mine="${i}">▶︎ You</button><button data-compare="${i}">Compare</button>` : ""}
           <button class="link" data-reveal="${i}">Show text</button>
-        </div>`
+        </div>${heardHtml(key, true)}`
       : `<div class="line">${wordButtons(t.text, s.words, `s:${i}`, s.lite && POLICY.modelAnalyses)}</div>
-        ${lf && mine ? `<div class="controls small"><button data-mine="${i}">▶︎ You</button><button data-compare="${i}">Compare</button></div>` : ""}`}
+        ${lf && mine ? `<div class="controls small"><button data-mine="${i}">▶︎ You</button><button data-compare="${i}">Compare</button></div>${heardHtml(key, false)}` : ""}`}
       <div class="en ${state.showAllEnglish && !hide ? "shown" : ""}">${esc(t.translation)}</div>
     </div>`;
   }).join("");
@@ -378,7 +380,7 @@ function renderScene() {
       </div>
     </header>
     <div class="turns">${turns}</div>
-    <p class="hint">${lf ? "Listen, then say each line before you read it. Your recordings stay on this device and are gone when you leave the page. Checking your speech automatically is coming." : "Tap a word to take it apart. Tap a line's empty space for its translation."}</p>
+    <p class="hint">${lf ? `Listen, then say each line before you read it. Your recordings stay on this device and are gone when you leave the page. ${sttRoute(state.settings, PACK).kind ? "The app writes down what it heard and compares it with the line." : esc(sttRoute(state.settings, PACK).why)}` : "Tap a word to take it apart. Tap a line's empty space for its translation."}</p>
     ${cur}
     ${POLICY.modelWritesLanguage ? `<section class="joinbox">
       <h4>Join the scene</h4>
@@ -476,6 +478,8 @@ function renderSettings() {
     <label>Language code if no voice is listed <input id="fallbackLang" value="${esc(st.fallbackLang || PACK.voice.fallback || PACK.voice.locales[0] || "")}" autocapitalize="off"></label>
     <p class="sub">Used when the browser lists no Malay voice. The phone's own text-to-speech then picks a voice for this code. Try the language's usual code, then a close relative's.</p>
     <div class="controls"><button data-action="saveSettings">Save</button>${canSpeak() ? `<button data-action="testVoice">Test voice</button>` : ""}</div>
+    <hr>
+    ${sttBlock(st)}
     <hr>
     <h4>About this language pack</h4>
     <p class="sub">${esc(PACK.name)}. Status: <b>${esc(POLICY.status)}</b>.${POLICY.authors?.length ? ` Written by ${esc(POLICY.authors.join(", "))}.` : ""}${POLICY.review ? ` Reviewed by: ${esc(POLICY.review)}.` : ""}${POLICY.orthography ? ` Orthography: ${esc(POLICY.orthography)}.` : ""}</p>
@@ -666,6 +670,34 @@ function toast(msg, ms = 4000) {
 }
 
 // ---------- events ----------
+// ---------- speech recognition settings ----------
+function sttBlock(st) {
+  const mode = st.stt || "auto", m = st.sttModel || DEFAULT_STT_MODEL, ready = st.sttReady === m, route = sttRoute(st, PACK);
+  const modes = [["auto", "Automatic"], ["device", "On this device"], ["server", "Server"], ["off", "Off"]]
+    .map(([v, l]) => `<option value="${v}" ${v === mode ? "selected" : ""}>${l}</option>`).join("");
+  const models = STT_MODELS.map((x) => `<option value="${x.id}" ${x.id === m ? "selected" : ""}>${esc(x.label)}, ${esc(x.size)}</option>`).join("");
+  return `<h4>Checking your speech</h4>
+    <p class="sub">In Listen first, the app can write down what you said and compare it with the line. ${route.kind ? `Now using: <b>${route.kind === "device" ? "this device" : "the server"}</b>.` : esc(route.why)}</p>
+    <label>Speech recognition <select id="sttMode">${modes}</select></label>
+    ${PACK.asr?.whisper ? `<label>On-device model <select id="sttModel">${models}</select></label>
+      <p class="sub">${esc(STT_MODELS.find((x) => x.id === m)?.note || "")} <span id="sttSrc">It downloads once, from Hugging Face and jsDelivr.</span> After that it works offline, and your voice never leaves this device. Automatic uses it whenever it is downloaded, including with Claude, which cannot hear.</p>
+      <div class="controls">${ready ? `<span class="sub">Ready on this device.</span>` : `<button type="button" data-action="downloadStt">Download speech model</button>`}</div>
+      <progress id="sttProg" max="1" value="0" hidden></progress><p class="sub" id="sttText"></p>`
+    : `<p class="sub">Whisper does not know ${esc(PACK.name)}, so there is no on-device model. A community's own model, trained with Aprende, can be reached through a server.</p>`}
+    <label>Transcription server URL <input id="sttUrl" value="${esc(st.sttUrl || "")}" placeholder="/stt/v1/audio/transcriptions" autocapitalize="off"></label>
+    <p class="sub">Any OpenAI-shaped transcription endpoint. On a community server, local/serve.py --whisper forwards /stt/ to whisper.cpp.</p>
+    <div class="controls"><button data-action="saveStt">Save speech settings</button></div>`;
+}
+async function downloadStt() {
+  const m = $("#sttModel").value, bar = $("#sttProg"), txt = $("#sttText");
+  bar.hidden = false; txt.textContent = "Starting…";
+  try {
+    await loadDeviceAsr(m, (r) => { bar.value = r.progress; txt.textContent = r.text; });
+    state.settings = { ...state.settings, sttModel: m, sttReady: m }; save(KEY.settings, state.settings);
+    toast("The speech model is ready on this device."); render();
+  } catch (e) { console.error(e); bar.hidden = true; txt.textContent = `Couldn't load it: ${e.message}`; }
+}
+
 // ---------- grammar of a line ----------
 async function openGrammar(i) {
   const s = sceneToShow(), t = s.turns[i];
@@ -692,11 +724,30 @@ async function openGrammar(i) {
 const sayRecorder = createRecorder(() => {
   if (!sayRecorder.recording && state.sayRec && sayRecorder.clip) {
     const old = state.myClips[state.sayRec]; if (old) URL.revokeObjectURL(old);
-    state.myClips[state.sayRec] = sayRecorder.clip.url; sayRecorder.clip = null;   // keep the URL; the recorder forgets it
+    const key = state.sayRec, blob = sayRecorder.clip.blob;
+    state.myClips[key] = sayRecorder.clip.url; sayRecorder.clip = null;   // keep the URL; the recorder forgets it
     state.sayRec = null;
+    if (sttRoute(state.settings, PACK).kind) checkSpeech(key, blob);
   }
   render();
 }, (msg) => { state.sayRec = null; toast(msg, 6000); render(); });
+async function checkSpeech(key, blob) {
+  state.heard[key] = { pending: true }; render();
+  try {
+    const text = await transcribe(blob, state.settings, PACK, (r) => { state.heard[key] = { pending: true, text: `Starting speech model… ${Math.round(r.progress * 100)}%` }; render(); });
+    const i = Number(key.split(":").pop()), line = sceneToShow().turns[i]?.text || "";
+    state.heard[key] = { text, ...compareSpeech(line, text, (w) => norm(w).replace(/[^\p{L}\p{N}'-]/gu, "")) };
+  } catch (e) { state.heard[key] = { error: e.message }; }
+  render();
+}
+function heardHtml(key, hidden) {
+  const h = state.heard[key]; if (!h) return "";
+  if (h.pending) return `<p class="heard sub">${esc(h.text || "Listening to your take…")}</p>`;
+  if (h.error) return `<p class="heard sub">Couldn't check it: ${esc(h.error)}</p>`;
+  const score = `${h.hits} of ${h.total} words matched`;
+  return `<p class="heard"><span class="sub">Heard:</span> ${esc(h.text || "(nothing)")} <span class="sub">· ${score}</span></p>
+    ${hidden ? "" : `<p class="heard">${h.words.map((x) => `<span class="${x.hit ? "hit" : "miss"}">${esc(x.w)}</span>`).join(" ")}</p>`}`;
+}
 function playTurn(i, onend) {
   const s = sceneToShow(), turn = s.turns[i];
   highlightTurn(i);
@@ -775,6 +826,10 @@ document.addEventListener("click", (ev) => {
     }
     case "listModels": return listModels();
     case "downloadModel": return downloadModel();
+    case "downloadStt": return downloadStt();
+    case "saveStt":
+      state.settings = { ...state.settings, stt: $("#sttMode").value, sttUrl: $("#sttUrl").value.trim(), ...($("#sttModel") ? { sttModel: $("#sttModel").value } : {}) };
+      save(KEY.settings, state.settings); toast("Saved."); return render();
     case "removeModel":
       return removeModel(state.settings.model).catch((e) => toast(e.message)).then(() => {
         state.settings = { ...state.settings, browserReady: "" }; save(KEY.settings, state.settings);

@@ -9,7 +9,7 @@ Serambi is also the prototype for **Enseña Común**, a learning tool for [Comú
 ## What it does
 
 **Learn**
-- **Scene.** A short conversation, read and heard as a bystander. Tap any word for its root, how it is built, where it comes from, and what choosing it says socially. Each line has a Grammar note, and Listen first hides the text until you have heard the line and said it yourself. Five levels, from first words to longer talk; Easier and Harder change it any time, and the app offers the next level after five scenes. The next scene is written in the background, so it opens at once.
+- **Scene.** A short conversation, read and heard as a bystander. Tap any word for its root, how it is built, where it comes from, and what choosing it says socially. Each line has a Grammar note, and Listen first hides the text until you have heard the line and said it yourself; with speech recognition on (on this device or a server), the app writes down what it heard and marks which words matched. Five levels, from first words to longer talk; Easier and Harder change it any time, and the app offers the next level after five scenes. The next scene is written in the background, so it opens at once.
 - **Atlas.** Every word you open is filed under its root, so you see a word family grow.
 - **Ask.** Questions about words, grammar or usage, about the scene or word you are on. Words in the answers open like any other.
 - **Join.** Play one part in a new version of the scene. Nobody corrects you; the other characters answer as people would, and you see how a speaker would have said it.
@@ -40,7 +40,7 @@ A language pack holds what the app knows about one language and one community's 
 
 - Daily scenes, word origins and Ask answers come from a model. They can be wrong, and origins carry a confidence label. Recorded scenes come from speakers.
 - Synthetic Malay voices are Malaysian, not Singaporean.
-- Not yet tested: the in-browser model on a real device (only the setup screens and the no-WebGPU path were checked), a real local model, phones on a local network, and sessions with speakers other than the author.
+- Not yet tested: the in-browser text and speech models on a real device (only the setup screens and the no-WebGPU path were checked), a real local model, phones on a local network, and sessions with speakers other than the author.
 
 ## Plan
 

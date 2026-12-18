@@ -16,16 +16,23 @@ import argparse, http.server, json, os, socket, ssl, sys, urllib.error, urllib.r
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREFIX = "/llm"
+STT = "/stt"   # speech recognition, forwarded to a whisper.cpp server when --whisper is given
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     upstream = "http://127.0.0.1:11434"
+    whisper = None
 
     def __init__(self, *a, **k):
         super().__init__(*a, directory=ROOT, **k)
 
     def _proxy(self):
-        target = self.upstream.rstrip("/") + self.path[len(PREFIX):]
+        if self.path.startswith(STT + "/"):
+            if not self.whisper:
+                return self.send_error(404, "Start serve.py with --whisper to use speech recognition.")
+            target = self.whisper.rstrip("/") + self.path[len(STT):]
+        else:
+            target = self.upstream.rstrip("/") + self.path[len(PREFIX):]
         body = None
         if self.command == "POST":
             body = self.rfile.read(int(self.headers.get("content-length") or 0))
@@ -51,7 +58,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self._proxy() if self.path.startswith(PREFIX + "/") else super().do_GET()
 
     def do_POST(self):
-        if self.path.startswith(PREFIX + "/"):
+        if self.path.startswith(PREFIX + "/") or self.path.startswith(STT + "/"):
             return self._proxy()
         self.send_error(405)
 
@@ -60,7 +67,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def log_message(self, fmt, *args):
-        if not self.path.startswith(PREFIX + "/"):
+        if not (self.path.startswith(PREFIX + "/") or self.path.startswith(STT + "/")):
             return
         sys.stderr.write("model %s %s\n" % (self.command, self.path))
 
@@ -80,12 +87,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--upstream", default="http://127.0.0.1:11434", help="OpenAI-compatible model server")
+    ap.add_argument("--whisper", help="whisper.cpp server, e.g. http://127.0.0.1:8081, started with --inference-path /v1/audio/transcriptions")
     ap.add_argument("--lan", action="store_true", help="listen on the local network, not just this machine")
     ap.add_argument("--cert"), ap.add_argument("--key")
     a = ap.parse_args()
     if bool(a.cert) != bool(a.key):
         sys.exit("Give both --cert and --key, or neither.")
     Handler.upstream = a.upstream
+    Handler.whisper = a.whisper
     srv = http.server.ThreadingHTTPServer(("0.0.0.0" if a.lan else "127.0.0.1", a.port), Handler)
     scheme = "http"
     if a.cert:
@@ -96,6 +105,8 @@ def main():
     host = lan_ip() if a.lan else "localhost"
     print(f"Serambi:      {scheme}://{host}:{a.port}/")
     print(f"Model server: {a.upstream}  (in the app: Settings › provider 'Local or OpenAI-compatible', server URL /llm/v1)")
+    if a.whisper:
+        print(f"Speech:       {a.whisper}  (in the app: Settings › Checking your speech, server URL /stt/v1/audio/transcriptions)")
     if a.lan and not a.cert:
         print("Note: over plain http on the network, phones can't use the microphone. See docs/LOCAL.md.")
     try:

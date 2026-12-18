@@ -16,6 +16,7 @@ export function compose(base, variety) {
     contrastWith: variety.contrastWith || "",
     originLayers: variety.originLayers || base.originLayers,
     voice: { ...base.voice, ...variety.voice },
+    asr: variety.asr || base.asr || null,   // speech recognition: { whisper: Whisper language name, code: ISO code }; none for languages Whisper does not know
     learner: variety.learner || base.learner,
     rootNotes: [base.rootNotes, variety.rootNotes].filter(Boolean).join(" "),
     styleGuide: [base.languageNotes, variety.styleGuide].filter(Boolean).join("\n\n"),

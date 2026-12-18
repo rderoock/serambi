@@ -60,3 +60,19 @@ python3 local/serve.py --lan --cert cert.pem --key key.pem
 ```
 
 The files land in `models/` (not committed). When the page comes from this server, Settings says the model downloads from the community server, and no phone contacts an outside host. Phones still need WebGPU (recent Chrome, Edge or Safari); for those without it, choose **Community or local server** and the `/llm/` proxy above.
+
+## Speech recognition
+
+In **Listen first**, the app can write down what the learner said and compare it with the line. Settings › Checking your speech chooses where that happens; **Automatic** follows the model choice.
+
+- **On this device**: Whisper runs in the browser (Whisper base, about 150 MB, or small, about 500 MB), downloaded once on request. Only languages Whisper knows have this option. Claude cannot hear, so with Claude the app uses this one if it is downloaded.
+- **Server**: any OpenAI-shaped transcription endpoint. On a community server, run whisper.cpp's server and forward to it:
+
+```
+whisper-server -m ggml-small.bin --port 8081 --inference-path /v1/audio/transcriptions
+python3 local/serve.py --lan --cert cert.pem --key key.pem --whisper http://127.0.0.1:8081
+```
+
+Then set the server URL in the app to `/stt/v1/audio/transcriptions`. This is also the route for a community's own speech model trained with Aprende.
+
+To let phones download the on-device speech models from the community server instead of Hugging Face and jsDelivr, add `--speech` when copying models: `node local/fetch-models.mjs --speech`.
