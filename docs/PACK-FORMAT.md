@@ -74,7 +74,9 @@ A program that reads a pack follows these, and the `charter`. Aprende uses a rec
 |---|---|
 | Enseña Común (Serambi) | Writes and reads packs; opens a pack folder as its language. |
 | Aprende Común | Reads packs, with each speaker's consent. |
-| Archivo Común | In design. It would keep a pack over the long term and export it to archive formats. |
+| Archivo Común | In design. It would keep a pack over the long term, as an RO-Crate: see [PACK-ARCHIVE.md](PACK-ARCHIVE.md). |
 | Sala Común, Morral Común | Do not read packs yet. Sala would caption in the pack's language using the model Aprende trained for it. |
+
+A pack holds short scenes. A whole archive needs more than scenes, and [PACK-ARCHIVE.md](PACK-ARCHIVE.md) is the draft for it.
 
 A public repository publishes whatever is committed to it. Do not put a community's pack there unless the community decided to; `charter.sharing` is where it says what may leave.
