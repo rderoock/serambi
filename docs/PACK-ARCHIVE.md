@@ -8,7 +8,7 @@ No single archive standard fits every community. RO-Crate and its language profi
 
 | System | Who uses it | What the crosswalk carries | Status |
 |---|---|---|---|
-| [Mukurtu](https://mukurtu.org) CSV | Tribal and community archives, mainly in North America | Scenes and recordings as digital heritage items, words as dictionary words and word lists, Local Contexts labels on records | Export exists for scenes. Import and dictionary words are not built |
+| [Mukurtu](https://mukurtu.org) CSV | Tribal and community archives, mainly in North America | Scenes and recordings as digital heritage items, words as dictionary words and word lists, Local Contexts labels on records | Scenes export. Dictionary words, items and files import (`local/import-mukurtu.mjs`), tested on invented sheets only |
 | [Local Contexts](https://localcontexts.org) labels | Mukurtu, Omeka S, Dataverse and DataCite all show them | The community's access levels carry a label or project link, so any of those systems shows the same protocol | In the pack format as an optional field (below) |
 | [RO-Crate](https://www.researchobject.org/ro-crate/) 1.2 with the LDAC language profile | PARADISEC and the Language Data Commons of Australia, and repositories that take crates | The catalogue of a pack, for handing a collection to an institutional repository | Designed here, not built |
 | [AILLA](https://ailla.utexas.edu) | Archive of the Indigenous Languages of Latin America, with Spanish and English access | Graded access levels 1 to 4 map onto a pack's access levels. Its deposit format has not been checked | Not designed |
@@ -54,6 +54,34 @@ Terms the LDAC profile lacks, as read for this draft, go under our own `comun:` 
 
 Consent keeps its v1 meaning and its rule: a reader that cannot read `comun:consent` must treat the item as not usable for any model.
 
+## Items
+
+Beyond scenes, a pack lists `items` in `pack.json`: paths to `items/<id>.json`, one per dictionary word, recording, text or other file. An item names its files under `audio/` or `media/`, and carries what the source system knew:
+
+```json
+{ "id": "mk-w-w-1", "kind": "entry", "term": "makan", "language": "Test Malay", "translations": ["eat"],
+  "definition": "To eat.", "audio": "audio/mk-3f2a9c01-makan.wav",
+  "samples": [{ "text": "Saya makan nasi.", "audio": "audio/mk-..." }],
+  "credit": { "contributors": ["Ruth"] }, "access": "community", "protocols": ["Community members"],
+  "localContexts": { "projects": [], "labels": ["TK Outreach"] },
+  "consent": null, "from": { "system": "mukurtu", "uuid": "w-1" } }
+```
+
+`kind` is `entry`, `recording`, `text`, `item`, `image` or `document`. Two rules matter:
+
+- **`consent: null` means no model may use the item.** Mukurtu and the other systems record who may see an item, not what a speaker agreed to for tools and models. An importer never invents consent. A speaker's agreement is added later, by the community, item by item.
+- **Imports never open anything.** An item arrives at the access level of its protocol, and an unmapped protocol is a level only the steward can see. Several protocols, or none, arrive as `restricted`.
+
+Serambi and Aprende do not read items yet and ignore them. `node local/check-pack.mjs <folder>` checks them.
+
+### Importing from Mukurtu
+
+```
+node local/import-mukurtu.mjs <roundtrip export.zip or folder> <pack folder> --map "Community members=community" [--default-access level] [--dry-run]
+```
+
+It reads dictionary words with their sample sentences and word forms, digital heritage items and their media, finds each sheet by its columns, and prints what it could not place. Running it twice on one export changes nothing. Mukurtu documents its fields by label and not by exact CSV header, so the matching ignores case and punctuation, and an export from a live Mukurtu site has not been tried. The first real export will show what it misses.
+
 ## In the pack itself
 
 Two optional fields in `pack.json`, ignored by readers that do not know them:
@@ -81,7 +109,7 @@ Working offline is a choice made ahead of time: the person asks the server for a
 
 ## What would be built, in order
 
-1. Import from Mukurtu CSV and ELAN files, since a community arriving with an archive is the real case, and the dictionary words that Mukurtu already holds.
+1. ELAN files, and a real Mukurtu export to test the importer against. The importer for Mukurtu words and items exists.
 2. The server builds a person's catalogue (a detached crate, or the pack's own listing) from the full archive.
 3. Range requests and a cache in Serambi, and a screen that lists archive items beside scenes.
 4. A converter from a v1 pack to a crate, checked against the LDAC validator (`ldac-check`), for communities whose repository takes crates.

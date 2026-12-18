@@ -74,7 +74,32 @@ if (c.modelWritesLanguage) warn("a model will write scenes and play parts in thi
 if (c.modelAnalyses) warn("a model will guess at roots and origins for words no one analysed. Treat them as unverified");
 if (c.ask) warn("the Ask chat answers from the model's memory, not from the community");
 
-console.log(`${label} (${id}): ${scenes.length} scene${scenes.length === 1 ? "" : "s"}, status ${c.status}`);
+// Items from an archive import (docs/PACK-ARCHIVE.md)
+let itemCount = 0;
+if (isFolder) {
+  const m = JSON.parse(readFileSync(join(id, "pack.json"), "utf8"));
+  const levels = new Set([...(P.access?.levels || []).map((l) => l.id), ...(Array.isArray(P.access) ? P.access.map((l) => l.id) : [])]);
+  let noConsent = 0, unmapped = new Set();
+  for (const path of m.items || []) {
+    itemCount++;
+    const full = join(id, path);
+    if (!existsSync(full)) { err(`item file not found: ${path}`); continue; }
+    let it; try { it = JSON.parse(readFileSync(full, "utf8")); } catch { err(`${path}: not valid JSON`); continue; }
+    if (`items/${it.id}.json` !== path) err(`${path}: id "${it.id}" does not match the file name`);
+    if (!["entry", "recording", "text", "item", "image", "document"].includes(it.kind)) err(`${path}: unknown kind "${it.kind}"`);
+    for (const f of [it.audio, ...(it.media || []).map((x) => x.path), ...(it.samples || []).map((x) => x.audio), ...(it.forms || []).map((x) => x.audio)].filter(Boolean)) {
+      if (f.startsWith("/") || f.split("/").includes("..")) err(`${path}: file path leaves the pack: ${f}`);
+      else if (!existsSync(join(id, f))) err(`${path}: file not found: ${f}`);
+    }
+    if (!it.access) err(`${path}: no access level`);
+    else if (levels.size && !levels.has(it.access) && it.access !== "restricted") unmapped.add(it.access);
+    if (!it.consent) noConsent++;
+  }
+  if (noConsent) warn(`${noConsent} item${noConsent > 1 ? "s have" : " has"} no consent record, so none of ${noConsent > 1 ? "them" : "it"} may be used for any model`);
+  if (unmapped.size) warn(`access levels not defined in this pack, so closed to everyone but the steward until added: ${[...unmapped].slice(0, 8).join(", ")}`);
+}
+
+console.log(`${label} (${id}): ${scenes.length} scene${scenes.length === 1 ? "" : "s"}${itemCount ? `, ${itemCount} items` : ""}, status ${c.status}`);
 for (const e of errors) console.log(`  ERROR  ${e}`);
 for (const w of warns) console.log(`  warn   ${w}`);
 if (!errors.length && !warns.length) console.log("  ok");
