@@ -2,23 +2,26 @@
 
 [PACK-FORMAT.md](PACK-FORMAT.md) describes a pack as a set of short scenes. A community's archive also holds long recordings, stories, transcripts aligned to time, documents, photographs, video and dictionary entries, and it holds them in the thousands. This draft says how a pack grows to hold that, and how a phone reaches it. Nothing here is built yet.
 
-## Decision: the archive is an RO-Crate
+## Decision: the pack is the native form, and archives get crosswalks
 
-[RO-Crate](https://www.researchobject.org/ro-crate/) 1.2 (stable since June 2025) packages files and their description in one folder, with a JSON-LD catalogue named `ro-crate-metadata.json` at its root. Language archives already use it: PARADISEC and the Language Data Commons of Australia describe their collections with a language profile of RO-Crate (the LDAC profile), and PARADISEC is migrating its metadata to it. A pack that is also a crate can go to those archives, and be read by their tools, without translation.
+No single archive standard fits every community. RO-Crate and its language profile (LDAC), for example, come out of Australian and European research-data work. A community in North America or Latin America more likely already uses something else, and a community should not have to convert to a standard to hold its own archive. So the pack stays plain files that no outside standard governs, and each system a community might already use gets a crosswalk: an export that writes the pack's contents in that system's terms, and, where the system allows it, an import.
 
-The pack keeps its own files. The crate describes them.
+| System | Who uses it | What the crosswalk carries | Status |
+|---|---|---|---|
+| [Mukurtu](https://mukurtu.org) CSV | Tribal and community archives, mainly in North America | Scenes and recordings as digital heritage items, words as dictionary words and word lists, Local Contexts labels on records | Export exists for scenes. Import and dictionary words are not built |
+| [Local Contexts](https://localcontexts.org) labels | Mukurtu, Omeka S, Dataverse and DataCite all show them | The community's access levels carry a label or project link, so any of those systems shows the same protocol | In the pack format as an optional field (below) |
+| [RO-Crate](https://www.researchobject.org/ro-crate/) 1.2 with the LDAC language profile | PARADISEC and the Language Data Commons of Australia, and repositories that take crates | The catalogue of a pack, for handing a collection to an institutional repository | Designed here, not built |
+| [AILLA](https://ailla.utexas.edu) | Archive of the Indigenous Languages of Latin America, with Spanish and English access | Graded access levels 1 to 4 map onto a pack's access levels. Its deposit format has not been checked | Not designed |
+| ELAN and FLEx files | Fieldwork transcripts and dictionaries | Carried as files in the pack and linked to their recordings. Not converted | Not built |
+| Spanish and English sentence pairs | AmericasNLP shared tasks and models for Indigenous languages of the Americas | Pairs the speaker allowed for training, for Aprende | Aprende reads these today |
 
-| In the folder | Job |
-|---|---|
-| `pack.json`, `scenes/`, `audio/` | v1, unchanged: the learning layer, the community's charter and the consent record. Old readers keep working. |
-| `ro-crate-metadata.json` | New: the catalogue of everything in the folder, written in LDAC terms where they exist. |
-| `manifest-sha256.txt` | New: checksums, in the BagIt convention that RO-Crate recommends for integrity. |
+Local Contexts is the one shared protocol layer. Its labels are made by communities, it works across all of the systems above, and Creative Commons and Local Contexts publish guidance for Indigenous collections in Spanish as well as English. The pack should point to labels, not invent its own.
 
-`pack.json` may name the catalogue with `"crate": "ro-crate-metadata.json"`. Readers that do not know the field ignore it.
+The consent record (`improve`, `document`, `train`, `share`) stays ours. None of the systems above holds what one speaker allowed for their own voice.
 
-The crate is the index and BagIt is the manifest, so there is no home-made index or manifest file to maintain.
+## RO-Crate crosswalk
 
-## How pack terms map
+[RO-Crate](https://www.researchobject.org/ro-crate/) packages files and their description in one folder, with a JSON-LD catalogue named `ro-crate-metadata.json`. 1.2 has been stable since June 2025. A crate can go to the repositories that read it without translation. `pack.json` may name one with `"crate": "ro-crate-metadata.json"`, and readers that do not know the field ignore it. Checksums use BagIt, as RO-Crate recommends.
 
 | Pack | RO-Crate / LDAC |
 |---|---|
@@ -28,18 +31,11 @@ The crate is the index and BagIt is the manifest, so there is no home-made index
 | A speaker | A `Person`. The id must be a URI, so a pseudonym becomes `#speaker-ruth`, never a real name unless the speaker chose it |
 | Told by, written down by | `ldac:speaker`, `ldac:transcriber` (also `ldac:translator`, `ldac:annotator`) |
 | An ELAN or other time-aligned transcript | A `File` linked to its recording with `ldac:annotationOf` |
-| Where it came from | `ldac:CollectionEvent`, `ldac:CollectionProtocol` for how it was gathered, `license` and `usageInfo` for terms |
-| Access level | An `ldac:DataReuseLicense` per level, with `ldac:access` (Open Access or Authorized Access) and `ldac:authorizationWorkflow`. A public level is Open Access; every other level is Authorized Access |
+| Where it came from | `ldac:CollectionEvent`, `ldac:CollectionProtocol`, `license`, `usageInfo` |
+| Access level | An `ldac:DataReuseLicense` per level, with `ldac:access` (Open Access or Authorized Access) and `ldac:authorizationWorkflow` |
 | Dictionary entries | No LDAC type was found for it. Use schema.org `DefinedTermSet` and `DefinedTerm` |
 
-These need terms the LDAC profile does not have, as read for this draft. They go under our own `comun:` prefix, defined in a small context file that ships inside the crate.
-
-- `comun:consent`: what the speaker agreed to (`improve`, `document`, `train`, `share`). LDAC licenses what a user may do with data. It has no place for what one speaker allowed for their own voice, and the tool must keep that per speaker.
-- `comun:checkedBy` and `comun:checkedDate`: the speaker's confirmation after listening back.
-- `comun:accessLevel` and `comun:season`: the community's own level name, and the months an item is shown.
-- `comun:localContextsLabel`: a link to a Local Contexts label from the Hub. The LDAC profile text read for this draft does not mention Local Contexts, so this term is ours until the LDAC maintainers say otherwise. DataCite already carries Local Contexts labels, which is precedent for repositories.
-
-A scene, as it would appear in the catalogue (a sketch, not yet run through the LDAC validator):
+Terms the LDAC profile lacks, as read for this draft, go under our own `comun:` prefix, defined in a small context file inside the crate: `comun:consent`, `comun:checkedBy`, `comun:checkedDate`, `comun:accessLevel`, `comun:season`, and `comun:localContextsLabel`, a link to a label or project on the Local Contexts Hub. A sketch of a scene (not yet run through the LDAC validator):
 
 ```json
 {
@@ -57,6 +53,13 @@ A scene, as it would appear in the catalogue (a sketch, not yet run through the 
 ```
 
 Consent keeps its v1 meaning and its rule: a reader that cannot read `comun:consent` must treat the item as not usable for any model.
+
+## In the pack itself
+
+Two optional fields in `pack.json`, ignored by readers that do not know them:
+
+- A level in `access` may carry `localContexts`: the URL of a Local Contexts label or project that states the same rule. It informs people and other systems. The server's `people.json` still decides who sees what.
+- `crate`, as above.
 
 ## The rules stay on the community's side
 
@@ -78,13 +81,24 @@ Working offline is a choice made ahead of time: the person asks the server for a
 
 ## What would be built, in order
 
-1. A converter from a v1 pack to a crate, and a check against the LDAC validator (`ldac-check`), so the mapping above is tested against someone else's rules.
-2. A reader in the community server that builds the person's detached crate from the full one.
+1. Import from Mukurtu CSV and ELAN files, since a community arriving with an archive is the real case, and the dictionary words that Mukurtu already holds.
+2. The server builds a person's catalogue (a detached crate, or the pack's own listing) from the full archive.
 3. Range requests and a cache in Serambi, and a screen that lists archive items beside scenes.
-4. Import from an existing archive, starting with Mukurtu's CSV and ELAN files, since a community arriving with an archive is the real case.
+4. A converter from a v1 pack to a crate, checked against the LDAC validator (`ldac-check`), for communities whose repository takes crates.
+5. The AILLA crosswalk, once its deposit requirements are confirmed with its staff.
 
 ## Limits to know
 
 - The LDAC profile calls itself a draft. A crate that conforms to it today may need changes later.
 - RO-Crate sets no size limit, but one JSON-LD file with tens of thousands of entries is slow to open. The server must build slices, which is step 2.
 - Consent per speaker, withdrawal and seasons are ours. No archive tool will enforce them for us, so a crate handed to an archive keeps the claim in its description but not the guarantee.
+
+## Related work
+
+None of the groups below uses this format or has agreed to. They are named because the work overlaps.
+
+- **First Languages AI Reality (FLAIR)**, led by Caroline and Michael Running Wolf, builds learning modules and small models for Gwich'in, Kwakwaka'wakw, Makah and Yawanawá communities, and describes a recording app, RAIV, built around data sovereignty. Its public pages do not name a data format. A pack that exports audio paired with text, with consent, is the interchange it would need.
+- **Abundant Intelligences** and the Indigenous Protocol and AI workshops, led by Jason Edward Lewis at Concordia, work at the level of protocol and method, not file formats. The charter in a pack is one way a community's protocol becomes something software follows.
+- **AmericasNLP** runs shared tasks on Spanish and Indigenous-language pairs, with organizers in Mexico, Peru and Paraguay.
+- **AILLA** has run graded access levels for Latin American languages since 2000, and is the closest precedent for a pack's access levels.
+- **CARE and OCAP.** GIDA's 2025 communique says the CARE Principles point to a community's own protocols, which is the job of the charter. In Canada, FirstVoices builds on OCAP.
