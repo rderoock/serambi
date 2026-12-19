@@ -1,5 +1,7 @@
 # Serambi
 
+**The app now lives in [Enseña](https://github.com/rderoock/ensena)**, where Singapore Malay is one language pack among others and new fixes land. This repository stays so that the earlier address keeps working, and it is no longer updated.
+
 A phone app for learning a spoken language from everyday conversations: you listen to a short scene, take its words apart, ask questions, then take part yourself. The first language is Singapore Malay.
 
 *Serambi* is the veranda of a Malay house, where visitors are received and conversation happens.
